@@ -128,6 +128,34 @@ public final class FloorDungeons implements Listener {
         }
     }
 
+    /** Full geometry reset: scrub stale blocks, rebuild from current generator, restock. */
+    public void rebuildSite(int idx) {
+        Point p = POINTS.get(idx);
+        World w = floorWorld(p.floor());
+        if (w == null) return;
+        int cx = p.x(), cz = p.z();
+        for (int cX = (cx - 128) >> 4; cX <= (cx + 128) >> 4; cX++)
+            for (int cZ = (cz - 128) >> 4; cZ <= (cz + 128) >> 4; cZ++) {
+                w.loadChunk(cX, cZ, true);
+                w.setChunkForceLoaded(cX, cZ, true);
+            }
+        for (int x = cx - 128; x <= cx + 128; x++)
+            for (int z = cz - 128; z <= cz + 128; z++)
+                for (int y = 30; y <= 61; y++)
+                    w.getBlockAt(x, y, z).setType(Material.STONE, false);
+        for (String k : new String[]{"dungeon_built5_", "dungeon_stock_ok_",
+                "dungeon_stock9_", "mossified_", "dungeon_ext_"})
+            w.getPersistentDataContainer().remove(
+                    new org.bukkit.NamespacedKey(plugin, k + idx));
+        w.getPersistentDataContainer().remove(bossSpawnedKey(idx));
+        bossAnchors.remove(idx);
+        build(w, p, idx);
+        plugin.getLogger().info("Dungeon rebuilt: " + NAMES[idx]);
+        if (mobs != null) restock(w, idx);
+        stockExterior(w, p, idx);
+        mossifyAll();
+    }
+
     private void armBossGuard() {
         if (bossGuardArmed) return;
         bossGuardArmed = true;

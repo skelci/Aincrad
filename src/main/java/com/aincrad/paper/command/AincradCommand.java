@@ -16,7 +16,7 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of(
             "guild", "party", "quest", "progression", "dungeon", "economy", "item", "mob", "skill",
-            "restock", "restockall", "purgevanilla", "mobcount", "lastchange", "help",
+            "restock", "restockall", "rebuild", "purgevanilla", "mobcount", "lastchange", "help",
             "ambient", "treecount", "stonecount"
     );
 
@@ -166,6 +166,24 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
                     removed += plugin.getMobSpawnService().purgeVanillaMobs(w);
                 }
                 sender.sendMessage("§aPurged " + removed + " vanilla mobs.");
+                return true;
+            }
+            case "rebuild" -> {
+                if (!sender.hasPermission("aincrad.admin") || args.length < 2) {
+                    sender.sendMessage("§cUsage: /aincrad rebuild <0-4|all>");
+                    return true;
+                }
+                var fd = plugin.getFloorDungeons();
+                if (fd == null) { sender.sendMessage("§cNot ready."); return true; }
+                if (args[1].equalsIgnoreCase("all")) {
+                    for (int i = 0; i < 5; i++) {
+                        sender.sendMessage("§eRebuilding dungeon " + i + "...");
+                        fd.rebuildSite(i);
+                    }
+                } else {
+                    fd.rebuildSite(Integer.parseInt(args[1]));
+                }
+                sender.sendMessage("§aDungeon rebuild complete.");
                 return true;
             }
             case "restock" -> {
