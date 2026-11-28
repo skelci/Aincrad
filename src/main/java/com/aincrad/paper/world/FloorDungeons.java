@@ -85,7 +85,47 @@ public final class FloorDungeons implements Listener {
         if (stockTaskArmed) return;
         stockTaskArmed = true;
         org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::entryStock, 60L, 40L);
-        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::ensureExterior, 1200L, 1200L);
+        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::ensureExterior, 12000L, 12000L);
+        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::autoRearm, 6000L, 6000L);
+    }
+
+    private static final long REARM_DELAY_MS = 30L * 60L * 1000L;
+    private final java.util.Map<Integer, Long> rearmAt =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A fully cleared site (boss dead, rooms empty) re-arms after a 30-min cooldown. */
+    private void autoRearm() {
+        if (mobs == null) return;
+        var wpc = org.bukkit.persistence.PersistentDataType.BYTE;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < POINTS.size(); i++) {
+            Point p = POINTS.get(i);
+            World w = floorWorld(p.floor());
+            if (w == null) continue;
+            boolean gated = w.getPersistentDataContainer().has(bossSpawnedKey(i), wpc);
+            if (!gated
+                    || mobs.countDungeonBossesNear(w, p.x(), p.z(), 260) > 0
+                    || mobs.countRegularDungeonMobsNear(w, p.x(), p.z(), 260) > 0) {
+                rearmAt.remove(i);
+                continue;
+            }
+            Long first = rearmAt.putIfAbsent(i, now);
+            if (first != null && now - first < REARM_DELAY_MS) continue;
+            plugin.getLogger().info("Dungeon fully cleared: " + NAMES[i] + ", re-arming");
+            rearmAt.remove(i);
+            restock(w, i);
+        }
+    }
+
+    /** Startup only: a fresh run means fresh dungeons and an armed boss gate. */
+    public void rearmAllSites() {
+        for (int i = 0; i < POINTS.size(); i++) {
+            World w = floorWorld(POINTS.get(i).floor());
+            if (w == null) continue;
+            w.getPersistentDataContainer().remove(bossSpawnedKey(i));
+            w.getPersistentDataContainer().remove(
+                    new org.bukkit.NamespacedKey(plugin, "dungeon_stock_ok_" + i));
+        }
     }
 
     private void armBossGuard() {
@@ -442,7 +482,6 @@ public final class FloorDungeons implements Listener {
         var key = new org.bukkit.NamespacedKey(plugin, "dungeon_ext_" + idx);
         var wpc = org.bukkit.persistence.PersistentDataType.BYTE;
         int existing = mobs.countSurfaceDungeonMobsNear(w, pt.x(), pt.z(), 60);
-        plugin.getLogger().info("Dungeon exterior check: " + NAMES[idx] + " existing=" + existing);
         if (existing >= 8) {
             w.getPersistentDataContainer().set(key, wpc, (byte) 1);
             return;

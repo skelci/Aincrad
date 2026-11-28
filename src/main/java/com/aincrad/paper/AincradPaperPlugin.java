@@ -261,6 +261,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
                 new com.aincrad.paper.listener.FloorWorldListener(), this);
         getServer().getScheduler().runTaskLater(this, () -> {
             floorDungeons.buildAll();
+            floorDungeons.rearmAllSites();
             floorDungeons.stockAll();
             for (org.bukkit.World w : getServer().getWorlds()) {
                 if (isFloorWorld(w)) {
@@ -336,6 +337,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
                 configureFloorWorld(world);
                 if (floorDungeons != null) {
                     floorDungeons.buildAll();
+                    floorDungeons.rearmAllSites();
                     floorDungeons.stockAll();
                 }
                 if (floorBoss != null) {
