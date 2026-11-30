@@ -34,7 +34,7 @@ public class PlayerListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         event.getPlayer().sendMessage("§8§m-§c§m--------§8§m-§r §c§lAINCRAD§r §8§m-§c§m--------§8§m-");
         event.getPlayer().sendMessage("§7Floor 1 — Aincrad, the black iron castle.");
-        event.getPlayer().sendMessage("§7Guild Hall: §fquest board §8+ §fskill shelf §8| §7Market Hall: §fmerchant bell");
+        event.getPlayer().sendMessage("§7Guild Hall: §fQuestgiver NPC §8+ §fskill shelf §8| §7Market Hall: §fMerchant NPC");
         event.getPlayer().sendMessage("§8§m---------------------------------");
         var player = event.getPlayer();
         ProgressionManager.getInstance().getProgression(player.getUniqueId());

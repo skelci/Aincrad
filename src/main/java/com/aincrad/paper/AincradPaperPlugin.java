@@ -270,6 +270,8 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             }
         }, 80L);
         
+        getServer().getScheduler().runTaskTimer(this, (Runnable) this::forceLoadTownCore, 40L, 40L);
+
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info("Aincrad Paper plugin enabled.");
     }
@@ -281,8 +283,12 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             }
         }
         try {
+            // Chunks -4..4 x, -1..1 z cover BOTH service halls (Market x -55..-33,
+            // Guild x 33..55), so the service NPCs always have a loaded chunk to
+            // live in — getEntities() only sees loaded chunks, so a town NPC in an
+            // unloaded chunk reads as "missing" and gets duplicated on re-entry.
             boolean ok = org.bukkit.Bukkit.dispatchCommand(org.bukkit.Bukkit.getConsoleSender(),
-                    "execute in aincrad:floor_1 positioned 0.5 66.5 40.5 run forceload add 0 0 0 0");
+                    "execute in aincrad:floor_1 run forceload add -64 -16 79 31");
             getLogger().info("ensureFloor1: lazy dimension load dispatch=" + ok);
         } catch (Throwable t) {
             getLogger().warning("ensureFloor1 failed: " + t);
@@ -334,6 +340,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             floor1Ready = true;
                 com.aincrad.paper.world.PlazaGenerator.generatePlaza(world);
                 world.setSpawnLocation(0, 65, 8);
+                forceLoadTownCore(world);
                 configureFloorWorld(world);
                 if (floorDungeons != null) {
                     floorDungeons.buildAll();
@@ -345,6 +352,33 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
                 }
                 com.aincrad.paper.world.BureauKiosk.build(world);
             }
+    }
+
+    /**
+     * Keeps the town core loaded (plaza + Market Hall + Guild Hall). forceload takes
+     * BLOCK coordinates, so the hall x-ranges -55..-33 and 33..55 become -64..79.
+     * Without this the town chunks unload whenever nobody is in town, and anything
+     * stored in them — service NPCs included — reads as missing.
+     */
+    private void forceLoadTownCore(org.bukkit.World world) {
+        forceLoadTownCore();
+    }
+
+    private boolean townForceloaded = false;
+    private int townForceloadTries = 0;
+
+    /** Retries until floor_1 actually exists; a dispatch against a missing dimension just fails. */
+    private void forceLoadTownCore() {
+        if (townForceloaded || ++townForceloadTries > 60) return;
+        try {
+            townForceloaded = org.bukkit.Bukkit.dispatchCommand(org.bukkit.Bukkit.getConsoleSender(),
+                    "execute in aincrad:floor_1 run forceload add -64 -16 79 31");
+            if (townForceloaded) {
+                getLogger().info("forceLoadTownCore: town core force-loaded on try " + townForceloadTries);
+            }
+        } catch (Throwable t) {
+            getLogger().warning("forceLoadTownCore failed: " + t);
+        }
     }
 
     /** Turns off natural mob spawning in a world. */

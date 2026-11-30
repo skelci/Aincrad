@@ -2,19 +2,18 @@ package com.aincrad.paper.world;
 
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.plugin.Plugin;
 
 /**
- * Interactive service points, placed where they belong:
- * skill shelf + quest lectern inside the Guild Hall front room,
- * merchant bell already provided by the Market Hall counter (-45, 0).
- * Right-clicking opens the respective GUIs.
+ * Remaining block-based service point: the skill shelf in the Guild Hall front room.
+ * Quests and the shop are handled by the TownNpcs villagers; the old quest lectern
+ * and merchant bell are scrubbed here so older worlds lose the click targets.
  */
 public final class BureauKiosk {
 
     public static final int SKILL_X = 37, SKILL_Z = 3;
-    public static final int QUEST_X = 37, QUEST_Z = 5;
-    public static final int SHOP_X = -45, SHOP_Z = 0;
+
+    private static final int OLD_QUEST_X = 37, OLD_QUEST_Z = 5;
+    private static final int OLD_SHOP_X = -45, OLD_SHOP_Z = 0;
 
     private BureauKiosk() {}
 
@@ -24,11 +23,9 @@ public final class BureauKiosk {
         scrubOld(world);
         set(world, SKILL_X, G + 1, SKILL_Z, Material.BOOKSHELF);
         set(world, SKILL_X, G + 2, SKILL_Z, Material.LANTERN);
-        set(world, QUEST_X, G + 1, QUEST_Z, Material.LECTERN);
-        set(world, QUEST_X, G + 1, QUEST_Z - 1, Material.SEA_LANTERN);
     }
 
-    /** Removes the old floating plaza pillars from earlier layouts. */
+    /** Removes the old floating plaza pillars and the retired lectern/bell click targets. */
     private static void scrubOld(World w) {
         int[][] spots = {{20, -4}, {-20, -4}, {12, 27}, {-332, 0}, {-332, 2},
                 {-332, 4}, {-332, 6}, {-332, 8}};
@@ -43,19 +40,21 @@ public final class BureauKiosk {
                 }
             }
         }
+        retire(w, OLD_QUEST_X, OLD_QUEST_Z);
+        retire(w, OLD_SHOP_X, OLD_SHOP_Z);
+    }
+
+    /** Only the click-target blocks: the counter/floor beneath them must survive. */
+    private static void retire(World w, int x, int z) {
+        for (int y = G + 1; y <= G + 5; y++) {
+            org.bukkit.block.Block b = w.getBlockAt(x, y, z);
+            Material m = b.getType();
+            if (m == Material.BELL || m == Material.LECTERN) b.setType(Material.AIR, false);
+        }
     }
 
     public static boolean isSkillBlock(org.bukkit.block.Block block) {
         return matches(block, Material.BOOKSHELF, SKILL_X, SKILL_Z);
-    }
-
-    public static boolean isQuestBlock(org.bukkit.block.Block block) {
-        return matches(block, Material.LECTERN, QUEST_X, QUEST_Z)
-                || matches(block, Material.STONE_BRICKS, QUEST_X, QUEST_Z);
-    }
-
-    public static boolean isShopBlock(org.bukkit.block.Block block) {
-        return matches(block, Material.BELL, SHOP_X, SHOP_Z);
     }
 
     private static boolean matches(org.bukkit.block.Block block, Material expected, int x, int z) {

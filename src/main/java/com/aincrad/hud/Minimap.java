@@ -23,10 +23,10 @@ public class Minimap extends HudElement {
     private static final long ENTITY_REFRESH_NANOS = 500_000_000L;
     private static final double MOVE_REBUILD = 6.0;
 
-    private static final double SHOP_X = -42.5;
-    private static final double SHOP_Z = 1.5;
-    private static final double QUEST_X = 38.5;
-    private static final double QUEST_Z = 5.5;
+    private static final double SHOP_X = -41.5;
+    private static final double SHOP_Z = 0.5;
+    private static final double QUEST_X = 44.5;
+    private static final double QUEST_Z = 0.5;
 
     private final int[] terrain = new int[SAMPLES * SAMPLES];
     private boolean hasTerrain = false;

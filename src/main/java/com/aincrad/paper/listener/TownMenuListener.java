@@ -1,8 +1,6 @@
 package com.aincrad.paper.listener;
 
 import com.aincrad.paper.AincradPaperPlugin;
-import com.aincrad.paper.quest.QuestGui;
-import com.aincrad.paper.skills.ShopGui;
 import com.aincrad.paper.skills.SkillGui;
 import com.aincrad.paper.world.BureauKiosk;
 import org.bukkit.Material;
@@ -25,12 +23,6 @@ public class TownMenuListener implements Listener {
         if (BureauKiosk.isSkillBlock(b)) {
             event.setCancelled(true);
             SkillGui.open(p, AincradPaperPlugin.getInstance().getSkillService());
-        } else if (BureauKiosk.isQuestBlock(b)) {
-            event.setCancelled(true);
-            QuestGui.open(p);
-        } else if (BureauKiosk.isShopBlock(b)) {
-            event.setCancelled(true);
-            ShopGui.open(p);
         } else if (isPotted(b) && inTown(b)) {
             event.setCancelled(true);
         }

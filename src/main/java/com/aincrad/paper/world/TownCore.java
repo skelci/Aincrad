@@ -510,8 +510,7 @@ public final class TownCore {
         set(w, -45, G + 2, -2, Material.GOLD_BLOCK);
         set(w, -44, G + 2, -2, Material.GOLD_BLOCK);
         box(w, -45, 0, -45, 0, G + 2, G + 4, Material.POLISHED_BLACKSTONE_WALL);
-        set(w, -45, G + 5, 0, Material.BELL);
-        standingSign(w, -44, G + 3, -2, 4, "§1Market Hall", "§6Merchant", "§7Shop bell");
+        standingSign(w, -44, G + 3, -2, 4, "§1Market Hall", "§6Merchant", "§7Right-click");
         for (int x = -52; x <= -51; x++) {
             set(w, x, G + 1, 10, Material.BARREL);
             set(w, x, G + 1, 11, Material.CHEST);

@@ -10,10 +10,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
 public final class WorldMapScreen extends Screen {
-    private static final double SHOP_X = -42.5;
-    private static final double SHOP_Z = 1.5;
-    private static final double QUEST_X = 38.5;
-    private static final double QUEST_Z = 5.5;
+    private static final double SHOP_X = -41.5;
+    private static final double SHOP_Z = 0.5;
+    private static final double QUEST_X = 44.5;
+    private static final double QUEST_Z = 0.5;
 
     public WorldMapScreen() {
         super(Component.literal("Aincrad World Map"));
