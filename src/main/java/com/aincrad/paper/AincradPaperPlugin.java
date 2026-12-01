@@ -76,11 +76,19 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             }
             return true;
         });
+        var permMgr = getServer().getPluginManager();
+        if (permMgr.getPermission("aincrad.admin") == null) {
+            var adminPerm = new org.bukkit.permissions.Permission("aincrad.admin", "Aincrad administration");
+            adminPerm.setDefault(org.bukkit.permissions.PermissionDefault.OP);
+            permMgr.addPermission(adminPerm);
+        }
         com.aincrad.paper.skills.SkillGui.registerListener(this);
-        com.aincrad.paper.quest.QuestManager.getInstance().setMaxActiveQuests(1);
         com.aincrad.paper.quest.QuestManager qm = com.aincrad.paper.quest.QuestManager.getInstance();
+        qm.setMaxActiveQuests(3);
         qm.loadQuests();
+        com.aincrad.paper.guild.GuildManager.getInstance(getDataStore()).loadAll();
         getServer().getScheduler().runTaskTimer(this, qm::saveAll, 6000L, 6000L);
+        getServer().getScheduler().runTaskTimer(this, qm::tickResets, 1200L, 6000L);
         com.aincrad.paper.world.TownNpcs.register(this);
         com.aincrad.paper.quest.QuestWidget.register(this);
         var skillCmd = getServer().getCommandMap().getCommand("skill");
@@ -269,7 +277,8 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
                 }
             }
         }, 80L);
-        
+
+        getServer().getScheduler().runTaskLater(this, () -> floorDungeons.releaseStaleForceloads(), 20L * 60 * 3);
         getServer().getScheduler().runTaskTimer(this, (Runnable) this::forceLoadTownCore, 40L, 40L);
 
         getServer().getPluginManager().registerEvents(this, this);

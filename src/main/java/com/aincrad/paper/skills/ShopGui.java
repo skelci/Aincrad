@@ -137,7 +137,8 @@ public final class ShopGui implements InventoryHolder {
         long bal = EconomyManager.getInstance().getBalance(player.getUniqueId()).getAmount();
         inventory.setItem(49, icon(new ItemStack(Material.SUNFLOWER),
                 Component.text("§eYour Col: §6" + Col.format(bal)),
-                List.of(Component.text("§7Sell: click Aincrad items in §eyour inventory"),
+                List.of(Component.text("§7Sell Aincrad items from §eyour inventory§7:"),
+                        Component.text("§7click = sell 1 §8| §eshift-click = sell whole stack"),
                         Component.text("§7Sold items can be rebought at sale price for §e60s"))));
         inventory.setItem(47, icon(new ItemStack(Material.GOLD_INGOT),
                 Component.text("§eSell held item"),
@@ -158,6 +159,14 @@ public final class ShopGui implements InventoryHolder {
     }
 
     private void buy(ItemDefs.Def def, int amount) {
+        int level = com.aincrad.paper.progression.ProgressionManager.getInstance()
+                .getProgression(player.getUniqueId()).getLevel();
+        if (level < def.levelReq()) {
+            player.sendMessage("§c" + def.name() + " requires level §f" + def.levelReq()
+                    + " §c(you are level " + level + ").");
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
+            return;
+        }
         long total = ShopCommandHandler.priceOf(def) * amount;
         ShopBuyback.Sale sale = ShopBuyback.get(player, def.id());
         if (sale != null) {
@@ -184,13 +193,19 @@ public final class ShopGui implements InventoryHolder {
     }
 
     private void sellStack(ItemStack stack) {
+        sellStack(stack, stack.getAmount());
+    }
+
+    private void sellStack(ItemStack stack, int want) {
         ItemDefs.Def def = ItemDefs.resolve(stack);
         if (def == null) return;
-        int count = stack.getAmount();
-        long total = ShopCommandHandler.priceOf(def) / 2 * count;
-        stack.setAmount(0);
+        int count = Math.min(Math.max(1, want), stack.getAmount());
+        long unit = ShopCommandHandler.priceOf(def) / 2;
+        long total = unit * count;
+        if (stack.getAmount() <= count) stack.setAmount(0);
+        else stack.setAmount(stack.getAmount() - count);
         EconomyManager.getInstance().deposit(player.getUniqueId(), new Col(total), "shop sell");
-        ShopBuyback.record(player, def.id(), ShopCommandHandler.priceOf(def) / 2, count);
+        ShopBuyback.record(player, def.id(), unit, count);
         player.sendMessage("§aSold §f" + count + "x " + def.name() + " §afor §6" + Col.format(total) + " Col");
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 1.2f);
         render();
@@ -254,7 +269,20 @@ public final class ShopGui implements InventoryHolder {
         private void sellOrKeep(ShopGui gui, InventoryClickEvent event) {
             ItemStack cur = event.getCurrentItem();
             ItemDefs.Def def = ItemDefs.resolve(cur);
-            if (def != null) gui.sellStack(cur);
+            if (def == null) return;
+            if (event.isShiftClick()) {
+                gui.sellStack(cur);
+                event.setCurrentItem(null);
+            } else {
+                gui.sellStack(cur, 1);
+                event.setCurrentItem(cur.getAmount() <= 0 ? null : cur);
+            }
+        }
+
+        @EventHandler
+        public void onDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            Object holder = event.getInventory().getHolder(false);
+            if (holder instanceof ShopMenu || holder instanceof ShopGui) event.setCancelled(true);
         }
     }
 }

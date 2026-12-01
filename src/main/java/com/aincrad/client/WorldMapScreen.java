@@ -72,7 +72,7 @@ public final class WorldMapScreen extends Screen {
         extractor.fill(centerX - 1, centerY - 6, centerX + 1, centerY - 3, 0xFFFF6A3D);
         extractor.fill(centerX - 1, centerY + 3, centerX + 1, centerY + 6, 0xFFFF6A3D);
 
-        if (MapTracker.dimension().contains("floor_1")) {
+        if (isFloor1(MapTracker.dimension())) {
             drawMarker(extractor, mc, mapX, mapY, span, cell, pcx, pcz, SHOP_X, SHOP_Z, 0xFFE8C33A, "S");
             drawMarker(extractor, mc, mapX, mapY, span, cell, pcx, pcz, QUEST_X, QUEST_Z, 0xFF44DDFF, "!");
         }
@@ -85,6 +85,10 @@ public final class WorldMapScreen extends Screen {
         String legend = "S shop    ! quest    M / Esc closes";
         extractor.text(mc.font, legend, width / 2 - mc.font.width(legend) / 2,
                 mapY + span * cell + 12, 0xFF9A9A9E);
+    }
+
+    private static boolean isFloor1(String dim) {
+        return dim != null && dim.endsWith("floor_1");
     }
 
     private static void drawMarker(GuiGraphicsExtractor extractor, Minecraft mc, int mapX, int mapY,

@@ -19,6 +19,19 @@ public final class SkillKeys {
     private SkillKeys() {
     }
 
+    public static int count() {
+        return DEFAULTS.length;
+    }
+
+    public static String label(int i) {
+        if (i < 0 || i >= DEFAULTS.length) return "";
+        int k = DEFAULTS[i];
+        if (k >= InputConstants.KEY_F1 && k <= InputConstants.KEY_F12) return "F" + (k - InputConstants.KEY_F1 + 1);
+        if (k == InputConstants.KEY_MINUS) return "-";
+        if (k == InputConstants.KEY_EQUALS) return "=";
+        return String.valueOf(k);
+    }
+
     public static void register() {
         SkillCastPayload.register();
         KeyMapping.Category category = new KeyMapping.Category(

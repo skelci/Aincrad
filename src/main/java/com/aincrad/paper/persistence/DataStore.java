@@ -53,4 +53,13 @@ public class DataStore {
             file.delete();
         }
     }
+
+    public java.util.List<String> listNames(String prefix) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        File[] files = dataFolder.listFiles((dir, fn) -> fn.startsWith(prefix) && fn.endsWith(".yml"));
+        if (files != null) {
+            for (File f : files) names.add(f.getName().substring(0, f.getName().length() - 4));
+        }
+        return names;
+    }
 }

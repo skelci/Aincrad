@@ -54,7 +54,7 @@ public final class QuestGui implements InventoryHolder {
         List<Quest> completed = new ArrayList<>();
         for (Quest q : qm.getAllQuests()) {
             if (active.contains(q)) continue;
-            if (tracker.isCompleted(q.id())) completed.add(q);
+            if (tracker.isCompleted(q.id()) && !(q.isRepeatable() && !tracker.isOnCooldown(q.id()))) completed.add(q);
             else available.add(q);
         }
 
@@ -186,7 +186,8 @@ public final class QuestGui implements InventoryHolder {
             if (raw >= 9 && raw < 18) {
                 List<Quest> available = new ArrayList<>();
                 for (Quest q : qm.getAllQuests()) {
-                    if (!active.contains(q) && !tracker.isCompleted(q.id())) available.add(q);
+                    boolean reaccept = q.isRepeatable() && !tracker.isOnCooldown(q.id());
+                    if (!active.contains(q) && (!tracker.isCompleted(q.id()) || reaccept)) available.add(q);
                 }
                 if (raw - 9 >= available.size()) return;
                 Quest q = available.get(raw - 9);

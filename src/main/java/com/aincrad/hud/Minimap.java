@@ -250,9 +250,13 @@ public class Minimap extends HudElement {
     }
 
     private void renderMapMarkers(GuiGraphicsExtractor extractor, Minecraft mc, int mapX, int mapY) {
-        if (!lastDim.contains("floor_1")) return;
+        if (!isFloor1(lastDim)) return;
         drawMarker(extractor, mc, mapX, mapY, SHOP_X, SHOP_Z, 0xFFE8C33A, "S");
         drawMarker(extractor, mc, mapX, mapY, QUEST_X, QUEST_Z, 0xFF44DDFF, "!");
+    }
+
+    private static boolean isFloor1(String dim) {
+        return dim != null && dim.endsWith("floor_1");
     }
 
     private void drawMarker(GuiGraphicsExtractor extractor, Minecraft mc, int mapX, int mapY,

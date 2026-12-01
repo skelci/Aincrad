@@ -170,7 +170,12 @@ public class PaperSkillService {
 
     public static void forget(UUID id) {
         MANA.remove(id);
-        COOLDOWNS.remove(id);
+        Map<String, Long> cds = COOLDOWNS.get(id);
+        if (cds != null) {
+            long now = System.currentTimeMillis();
+            cds.values().removeIf(readyAt -> readyAt <= now);
+            if (cds.isEmpty()) COOLDOWNS.remove(id);
+        }
     }
 
     private void tick() {

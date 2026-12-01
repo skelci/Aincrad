@@ -137,7 +137,6 @@ public final class FloorDungeons implements Listener {
         for (int cX = (cx - 128) >> 4; cX <= (cx + 128) >> 4; cX++)
             for (int cZ = (cz - 128) >> 4; cZ <= (cz + 128) >> 4; cZ++) {
                 w.loadChunk(cX, cZ, true);
-                w.setChunkForceLoaded(cX, cZ, true);
             }
         for (int x = cx - 128; x <= cx + 128; x++)
             for (int z = cz - 128; z <= cz + 128; z++)
@@ -154,6 +153,41 @@ public final class FloorDungeons implements Listener {
         if (mobs != null) restock(w, idx);
         stockExterior(w, p, idx);
         mossifyAll();
+    }
+
+    /**
+     * Generation used to force-load a whole 256-chunk site and never release it,
+     * which kept ~1300 chunks loaded forever. Release everything except the boss
+     * anchor chunk and the town core (force-loaded separately for the service NPCs).
+     */
+    public void releaseStaleForceloads() {
+        for (int idx = 0; idx < POINTS.size(); idx++) {
+            Point p = POINTS.get(idx);
+            World w = floorWorld(p.floor());
+            if (w == null) continue;
+            Location anchor = bossAnchors.get(idx);
+            int ax = anchor == null ? Integer.MIN_VALUE : anchor.getBlockX() >> 4;
+            int az = anchor == null ? Integer.MIN_VALUE : anchor.getBlockZ() >> 4;
+            int released = 0;
+            for (int cX = (p.x() - 136) >> 4; cX <= (p.x() + 136) >> 4; cX++) {
+                for (int cZ = (p.z() - 136) >> 4; cZ <= (p.z() + 136) >> 4; cZ++) {
+                    if (cX == ax && cZ == az) continue;
+                    int minX = cX << 4;
+                    int minZ = cZ << 4;
+                    if (minX <= 79 && minX + 15 >= -64 && minZ <= 31 && minZ + 15 >= -16) continue;
+                    if (!w.isChunkLoaded(cX, cZ)) continue;
+                    org.bukkit.Chunk chunk = w.getChunkAt(cX, cZ);
+                    if (chunk.isForceLoaded()) {
+                        chunk.setForceLoaded(false);
+                        released++;
+                    }
+                }
+            }
+            if (released > 0) {
+                plugin.getLogger().info("Released " + released
+                        + " stale force-loaded chunks at " + NAMES[idx]);
+            }
+        }
     }
 
     private void armBossGuard() {
@@ -494,13 +528,18 @@ public final class FloorDungeons implements Listener {
             Point p = POINTS.get(i);
             World w = floorWorld(p.floor());
             if (w == null) continue;
-            boolean ok = stockSite(w, i);
-            if (!ok) {
-                plugin.getLogger().warning("[Aincrad] Could not stock dungeon: " + NAMES[i]);
+            try {
+                boolean ok = stockSite(w, i);
+                if (!ok) {
+                    plugin.getLogger().warning("[Aincrad] Could not stock dungeon: " + NAMES[i]);
+                }
+                computeBossAnchor(w, p, i);
+                if (mobs != null) mobs.purgeSurfaceDungeonMobsNear(w, p.x(), p.z(), 60);
+                stockExterior(w, p, i);
+            } catch (Exception e) {
+                plugin.getLogger().warning("[Aincrad] Dungeon stocking failed for "
+                        + NAMES[i] + ": " + e);
             }
-            computeBossAnchor(w, p, i);
-            if (mobs != null) mobs.purgeSurfaceDungeonMobsNear(w, p.x(), p.z(), 60);
-            stockExterior(w, p, i);
         }
         mossifyAll();
     }
@@ -527,7 +566,6 @@ public final class FloorDungeons implements Listener {
             int x = pt.x() + o[0];
             int z = pt.z() + o[1];
             int y = w.getHighestBlockYAt(x, z) + 1;
-            w.setChunkForceLoaded(x >> 4, z >> 4, true);
             if (mobs.spawnSurfaceGuard(new Location(w, x + 0.5, y, z + 0.5)) > 0) n++;
         }
         if (n > 0) {
@@ -604,7 +642,6 @@ public final class FloorDungeons implements Listener {
         for (int cX = (cx - 120) >> 4; cX <= (cx + 120) >> 4; cX++)
             for (int cZ = (cz - 120) >> 4; cZ <= (cz + 120) >> 4; cZ++) {
                 w.loadChunk(cX, cZ, true);
-                w.setChunkForceLoaded(cX, cZ, true);
             }
         var wpc = org.bukkit.persistence.PersistentDataType.BYTE;
         if (w.getPersistentDataContainer()
@@ -634,6 +671,10 @@ public final class FloorDungeons implements Listener {
 
         // hut + entrance shaft exactly over the entrance room center
         Placed e = layouts.get(0).find(RoomType.ENTRANCE);
+        if (e == null) {
+            plugin.getLogger().warning("Dungeon " + NAMES[idx] + " layout has no ENTRANCE room; skipping build");
+            return;
+        }
         int[] edim = DungeonLayoutGenerator.rotDim(e.t().w(), e.t().h(), e.rot());
         int exRel = e.x() * PITCH + edim[0] * CELL / 2;
         int ezRel = e.y() * PITCH + edim[1] * CELL / 2;

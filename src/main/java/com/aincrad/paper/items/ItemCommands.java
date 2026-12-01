@@ -15,6 +15,12 @@ public final class ItemCommands {
     private ItemCommands() {
     }
 
+    private static boolean admin(CommandSender sender) {
+        if (sender.hasPermission("aincrad.admin") || (sender instanceof Player p && p.isOp())) return true;
+        sender.sendMessage("§cOp only.");
+        return false;
+    }
+
     public static void grantStarterKitIfNew(Player player) {
         Boolean got = player.getPersistentDataContainer().get(KEY_KIT, PersistentDataType.BOOLEAN);
         if (Boolean.TRUE.equals(got)) return;
@@ -37,6 +43,7 @@ public final class ItemCommands {
                     sender.sendMessage("Player only");
                     return;
                 }
+                if (!admin(sender)) return;
                 if (args.length < 3) {
                     sender.sendMessage("§cUsage: /aincrad item give <id|all> [count]");
                     return;
@@ -94,6 +101,7 @@ public final class ItemCommands {
                     sender.sendMessage("Player only");
                     return;
                 }
+                if (!admin(sender)) return;
                 give(player, "anneal_blade", 1);
                 give(player, "sprout_coif", 1);
                 give(player, "sprout_jacket", 1);

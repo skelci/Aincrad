@@ -57,6 +57,11 @@ public final class QuestTracker {
         return completedQuests.add(questId);
     }
 
+    public boolean clearCompleted(String questId) {
+        Objects.requireNonNull(questId, "questId");
+        return completedQuests.remove(questId);
+    }
+
     public boolean updateProgress(String questId, int objectiveIndex, int amount) {
         Quest quest = activeQuests.get(questId);
         if (quest == null || objectiveIndex < 0 || objectiveIndex >= quest.objectives().size()) {

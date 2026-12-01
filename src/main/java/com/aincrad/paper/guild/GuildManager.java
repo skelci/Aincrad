@@ -153,8 +153,66 @@ public final class GuildManager {
     }
 
     public void loadAll() {
-        // Guilds are loaded on-demand via findByName
-        // This method can be called to preload if needed
+        int loaded = 0;
+        for (String file : dataStore.listNames("guild_")) {
+            FileConfiguration config = dataStore.load(file);
+            String guildName = config.getString("name");
+            String tag = config.getString("tag");
+            String owner = config.getString("owner");
+            if (guildName == null || tag == null || owner == null) continue;
+            if (guildsByName.containsKey(guildName)) continue;
+            UUID ownerUuid;
+            try {
+                ownerUuid = UUID.fromString(owner);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            Guild guild;
+            try {
+                guild = new Guild(guildName, tag, ownerUuid);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            guild.restoreXp(config.getLong("xp.total", 0L), Math.max(1, config.getInt("xp.level", 1)));
+            String notice = config.getString("notice");
+            if (notice != null && !notice.isBlank()) {
+                try {
+                    guild.setNotice(notice);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            ConfigurationSection members = config.getConfigurationSection("members");
+            if (members != null) {
+                for (String key : members.getKeys(false)) {
+                    UUID memberUuid;
+                    try {
+                        memberUuid = UUID.fromString(key);
+                    } catch (IllegalArgumentException e) {
+                        continue;
+                    }
+                    if (memberUuid.equals(ownerUuid)) continue;
+                    if (!guild.addMember(memberUuid)) continue;
+                    try {
+                        guild.setRank(memberUuid, GuildRank.valueOf(members.getString(key, "MEMBER")));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+            ConfigurationSection skills = config.getConfigurationSection("skills");
+            if (skills != null) {
+                for (String key : skills.getKeys(false)) {
+                    try {
+                        guild.restoreSkill(GuildSkill.valueOf(key), skills.getInt(key));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+            guildsByName.put(guildName, guild);
+            loaded++;
+        }
+        if (loaded > 0) {
+            java.util.logging.Logger.getLogger("Aincrad").info("Loaded " + loaded + " guild(s) from disk.");
+        }
     }
 
     public void saveAll() {

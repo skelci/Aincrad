@@ -157,6 +157,12 @@ public final class FloorBoss implements Listener {
             ent.getPersistentDataContainer().set(
                     new org.bukkit.NamespacedKey("aincrad", "boss_floor"),
                     PersistentDataType.INTEGER, floor);
+            ent.getPersistentDataContainer().set(
+                    com.aincrad.paper.mobs.MobSpawnService.KEY_MOB_TYPE,
+                    PersistentDataType.STRING, "Overlord");
+            ent.getPersistentDataContainer().set(
+                    com.aincrad.paper.mobs.MobSpawnService.KEY_MOB_LEVEL,
+                    PersistentDataType.INTEGER, floor);
         } finally {
             MobSpawnService.suppressSpawnEvents = false;
         }
@@ -477,6 +483,10 @@ public final class FloorBoss implements Listener {
             participants.add(event.getEntity().getKiller().getUniqueId());
         }
         int floor = bossFloor;
+        Player killer = event.getEntity().getKiller();
+        if (killer != null && mobService != null) {
+            mobService.progressKillQuests(killer, event.getEntity());
+        }
         if (patternTask != null) {
             patternTask.cancel();
             patternTask = null;

@@ -40,8 +40,8 @@ public class BossHealthBar extends HudElement {
         Minecraft client = Minecraft.getInstance();
         Font font = client.font;
 
-        int panelX = x;
-        int panelY = y;
+        int panelX = resolveX(client.getWindow().getGuiScaledWidth());
+        int panelY = resolveY(client.getWindow().getGuiScaledHeight());
         int panelW = width;
         int panelH = height;
 

@@ -78,6 +78,10 @@ public class QuestCommandHandler {
     private void handleProgress(CommandSender sender, String[] args, QuestManager qm) {
         if (args.length >= 5) {
             if (!(sender instanceof Player player)) { sender.sendMessage("§cPlayer only"); return; }
+            if (!(sender.hasPermission("aincrad.admin") || player.isOp())) {
+                sender.sendMessage("§cOp only - quest progress is set by gameplay.");
+                return;
+            }
             try {
                 int obj = Integer.parseInt(args[3]);
                 int amt = Integer.parseInt(args[4]);

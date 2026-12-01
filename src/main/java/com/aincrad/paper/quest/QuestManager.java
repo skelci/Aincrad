@@ -28,6 +28,7 @@ public final class QuestManager {
     private QuestManager() {
         cooldownConfig.put(QuestType.DAILY, Duration.ofHours(24));
         cooldownConfig.put(QuestType.WEEKLY, Duration.ofDays(7));
+        cooldownConfig.put(QuestType.SIDE, Duration.ofMinutes(30));
         registerDefaultQuests();
     }
 
@@ -204,6 +205,30 @@ public final class QuestManager {
     public boolean updateProgress(UUID playerId, String questId, int objectiveIndex, int amount) {
         QuestTracker tracker = getTracker(playerId);
         return tracker.updateProgress(questId, objectiveIndex, amount);
+    }
+
+    /** Rolls daily/weekly quest state for every known player. Called on a scheduler. */
+    public void tickResets() {
+        java.time.Instant now = java.time.Instant.now();
+        for (QuestTracker tracker : playerTrackers.values()) {
+            if (java.time.Duration.between(tracker.getLastDailyReset(), now).toHours() >= 24) {
+                tracker.performDailyReset();
+                for (Quest q : questDefinitions.values()) {
+                    if (q.type() == QuestType.DAILY) {
+                        tracker.setCompletionCount(q.id(), 0);
+                        tracker.clearCompleted(q.id());
+                    }
+                }
+            }
+            if (java.time.Duration.between(tracker.getLastWeeklyReset(), now).toDays() >= 7) {
+                tracker.performWeeklyReset();
+                for (Quest q : questDefinitions.values()) {
+                    if (q.type() == QuestType.DAILY || q.type() == QuestType.WEEKLY) {
+                        tracker.clearCompleted(q.id());
+                    }
+                }
+            }
+        }
     }
 
     // ── Config ───────────────────────────────────────────────────────

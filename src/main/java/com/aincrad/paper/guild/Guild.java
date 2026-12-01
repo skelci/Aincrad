@@ -128,6 +128,14 @@ public final class Guild {
         return Collections.unmodifiableMap(new EnumMap<>(skillRanks));
     }
 
+    public void restoreXp(long totalXp, int level) {
+        this.xp = new GuildXP(totalXp, level);
+    }
+
+    public void restoreSkill(GuildSkill skill, int rank) {
+        if (skill != null && rank > 0) skillRanks.put(skill, rank);
+    }
+
     // ── Disband ───────────────────────────────────────────────────────
 
     public void markDisbanded() {

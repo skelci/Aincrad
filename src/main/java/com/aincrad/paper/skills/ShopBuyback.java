@@ -12,7 +12,7 @@ public final class ShopBuyback {
     }
 
     private static final long WINDOW_MS = 60_000L;
-    private static final int MAX = 5;
+    private static final int MAX = 64;
     private static final Map<UUID, Map<String, Sale>> SALES = new ConcurrentHashMap<>();
 
     private ShopBuyback() {

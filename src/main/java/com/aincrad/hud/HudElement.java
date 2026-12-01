@@ -40,4 +40,22 @@ public abstract class HudElement {
     public void setVisible(boolean visible) { this.visible = visible; }
     public Anchor getAnchor() { return anchor; }
     public void setAnchor(Anchor anchor) { this.anchor = anchor; }
+
+    /** Pixel X of the element's top-left corner after the anchor is applied. */
+    protected int resolveX(int screenWidth) {
+        return switch (anchor) {
+            case TOP_LEFT, CENTER_LEFT, BOTTOM_LEFT -> x;
+            case TOP_CENTER, CENTER, BOTTOM_CENTER -> screenWidth / 2 + x;
+            case TOP_RIGHT, CENTER_RIGHT, BOTTOM_RIGHT -> screenWidth - x - width;
+        };
+    }
+
+    /** Pixel Y of the element's top-left corner after the anchor is applied. */
+    protected int resolveY(int screenHeight) {
+        return switch (anchor) {
+            case TOP_LEFT, TOP_CENTER, TOP_RIGHT -> y;
+            case CENTER_LEFT, CENTER, CENTER_RIGHT -> screenHeight / 2 + y;
+            case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> screenHeight - y - height;
+        };
+    }
 }

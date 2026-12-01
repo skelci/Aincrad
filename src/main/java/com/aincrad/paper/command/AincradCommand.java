@@ -335,9 +335,9 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
             return;
         }
         int n = 1;
-        if (args.length > 2) {
+        if (args.length > 1) {
             try {
-                n = Math.max(1, Math.min(100, Integer.parseInt(args[2])));
+                n = Math.max(1, Math.min(100, Integer.parseInt(args[1])));
             } catch (NumberFormatException e) {
                 sender.sendMessage("§cUsage: /aincrad floor <1-100>");
                 return;
@@ -366,8 +366,8 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
             return;
         }
         int floor = 1;
-        if (args.length >= 3) {
-            try { floor = Math.max(1, Integer.parseInt(args[2])); } catch (NumberFormatException ignored) { }
+        if (args.length >= 2) {
+            try { floor = Math.max(1, Integer.parseInt(args[1])); } catch (NumberFormatException ignored) { }
         }
         boolean spawned = plugin.getMobSpawnService().spawnNearPlayer(player, floor);
         sender.sendMessage(spawned ? "§aMob spawned near you." : "§cNo safe spot or spec found.");

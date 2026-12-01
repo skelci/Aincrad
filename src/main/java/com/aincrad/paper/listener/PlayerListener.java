@@ -111,6 +111,8 @@ public class PlayerListener implements Listener {
     public void onContainerOpen(InventoryOpenEvent event) {
         if (!(event.getPlayer() instanceof org.bukkit.entity.Player player)) return;
         Inventory inv = event.getInventory();
+        org.bukkit.inventory.InventoryHolder holder = inv.getHolder();
+        if (holder != null && holder.getClass().getName().startsWith("com.aincrad.")) return;
         int removed = 0;
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack is = inv.getItem(i);

@@ -409,9 +409,7 @@ public class MobSpawnService implements Listener {
     }
 
     private void hostileAmbientTick() {
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
-            if (player.isDead() || player.getGameMode() == org.bukkit.GameMode.CREATIVE) continue;
-            World world = player.getWorld();
+        for (World world : plugin.getServer().getWorlds()) {
             for (Entity entity : world.getEntities()) {
                 if (!(entity instanceof org.bukkit.entity.Creature creature)) continue;
                 var pdc = creature.getPersistentDataContainer();
@@ -744,7 +742,7 @@ public class MobSpawnService implements Listener {
         }
     }
 
-    private void progressKillQuests(Player killer) {
+    public void progressKillQuests(Player killer, LivingEntity mob) {
         try {
             var qm = com.aincrad.paper.quest.QuestManager.getInstance();
             if (!qm.hasTracker(killer.getUniqueId())) return;
@@ -776,8 +774,6 @@ public class MobSpawnService implements Listener {
         }
     }
 
-    private transient LivingEntity mob;
-
     @EventHandler
     public void onJockeySpawn(org.bukkit.event.entity.EntitySpawnEvent event) {
         if (!(event.getEntity() instanceof org.bukkit.entity.LivingEntity lv)) return;
@@ -791,7 +787,6 @@ public class MobSpawnService implements Listener {
     @EventHandler
     public void onMobDeath(EntityDeathEvent event) {
         LivingEntity mob = event.getEntity();
-        this.mob = mob;
         String id = mob.getPersistentDataContainer().get(KEY_MOB, PersistentDataType.STRING);
         if (id == null) return;
         event.getDrops().clear();
@@ -807,7 +802,7 @@ public class MobSpawnService implements Listener {
             long col = 120L + lvl * 80L;
             ProgressionManager.getInstance().addXp(killer.getUniqueId(), xp);
             EconomyManager.getInstance().deposit(killer.getUniqueId(), new Col(col), "boss_kill:" + id);
-            progressKillQuests(killer);
+            progressKillQuests(killer, mob);
             killer.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
                     .legacyAmpersand().deserialize("&6BOSS +" + (int) xp + " XP &7| &e+" + col + " Col"));
             String[] bossDrops = {"demon_crasher", "beast_stinger", "moonlit_blade", "dark_repulser"};
@@ -819,7 +814,6 @@ public class MobSpawnService implements Listener {
             }
             var apple = ItemDefs.create("golden_apple", 1);
             if (apple != null) giveDrop(killer, apple);
-            this.mob = null;
             return;
         }
 
@@ -827,7 +821,7 @@ public class MobSpawnService implements Listener {
         long col = 6L + lvl * 5L;
         ProgressionManager.getInstance().addXp(killer.getUniqueId(), xp);
         EconomyManager.getInstance().deposit(killer.getUniqueId(), new Col(col), "mob_kill:" + id);
-        progressKillQuests(killer);
+        progressKillQuests(killer, mob);
         killer.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
                 .legacyAmpersand().deserialize("&a+" + (int) xp + " XP &7| &e+" + col + " Col"));
 
@@ -837,15 +831,21 @@ public class MobSpawnService implements Listener {
             if (fs != null) giveDrop(killer, fs);
         }
 
-        var nearby = killer.getWorld().getNearbyEntities(killer.getLocation(), 40, 40, 40,
-                Player.class::isInstance);
-        for (var e : nearby) {
-            if (!(e instanceof Player mate) || mate == killer) continue;
-            ProgressionManager.getInstance().addXp(mate.getUniqueId(), xp * 0.35);
-            EconomyManager.getInstance().deposit(mate.getUniqueId(), new Col(col / 3L), "mob_kill_share");
+        com.aincrad.paper.party.Party party =
+                com.aincrad.paper.party.PartyManager.getInstance().getPartyForPlayer(killer.getUniqueId());
+        if (party != null) {
+            for (com.aincrad.paper.party.PartyMember member : party.getMembers()) {
+                java.util.UUID mateId = member.getPlayerId();
+                if (mateId.equals(killer.getUniqueId())) continue;
+                Player mate = plugin.getServer().getPlayer(mateId);
+                if (mate == null || mate.isDead() || mate.getWorld() != killer.getWorld()) continue;
+                if (mate.getLocation().distanceSquared(killer.getLocation()) > 40.0 * 40.0) continue;
+                ProgressionManager.getInstance().addXp(mateId, xp * 0.35);
+                EconomyManager.getInstance().deposit(mateId, new Col(col / 3L), "mob_kill_share");
+                party.recordXpShare(mateId, xp * 0.35);
+            }
         }
 
-        this.mob = null;
         List<String> pool = ItemDefs.idsForLevel(Math.max(1, lvl));
         pool.removeIf(ItemDefs::isCrystal);
         if (!pool.isEmpty() && random.nextDouble() < 0.10) {
