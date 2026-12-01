@@ -15,17 +15,22 @@ import java.util.List;
 /**
  * Shared builder API + town map for the Floor 1 town.
  *
- * TOWN MAP (G=64, all coords absolute x,z):
- *  Wall: |c|=120, 16 tall, 7-wide gate at each avenue end. Towers at corners, beacon at (±120, 85, ±120).
- *  Outer ring road: square band |c| in 107..113. Secondary streets: x in -57..-53 and 53..57 (full z), z likewise.
- *  Avenues 7 wide: S: x -3..3, z 32..107 | E: z -3..3, x 32..107 | W: z -3..3, x -107..-32 | N: x -3..3, z -44..-107
- *  Plaza: paved square |x|,|z| <= 31 (inner decorative plaza <= 26, ring road band 27..31).
- *  Temple: x -10..10, z -12..12, doors on SOUTH face (z=12), steps z 13..15. Spawn (0,65,15).
- *  Fountain: x -6..6, z 17..25.
+ * TOWN MAP (G=64, all coords absolute x,z; corrected against the generator code):
+ *  Wall: |c|=120, 16 tall, gate at each avenue end. Corner towers at (±120, ±120):
+ *  beacon at street level (±120, 64, ±120) in a glass case on a gold course, shaft and
+ *  sea lantern up through the cap.
+ *  Outer ring road: square band |c| in 107..113 (lamps every 16 blocks just inside it).
+ *  Secondary streets: x in -57..-53 and 53..57 (full z), z likewise; tall lamps at the
+ *  eight crossings at (±58, ±20) and (±20, ±58).
+ *  Avenues 7 wide: S: x -3..3, z 32..107 | E: z -3..3, x 32..107 | W: z -3..3,
+ *  x -107..-32 | N: x -3..3, z -44..-107.
+ *  Plaza: paved square |x|,|z| <= 31. World spawn (0, 65, 8) - set by the plugin.
+ *  Temple: x -11..11, z -20..6; bell tower x -10..-6 / z -19..-15, bell at (-8, 85, -17).
+ *  Fountain: diamond centred (0, 21), |dx|+|dz| <= 6, so x -6..6, z 15..27.
  *  Guild: x 33..55, z -13..13, main doors WEST face (x=33).
  *  Market hall: x -55..-33, z -13..13, doors EAST face (x=-33).
- *  Portal arcade: x -14..14, z -33..-43, opens SOUTH (z=-33) toward plaza.
- *  Tavern: x 33..49, z 33..49.
+ *  Portal arcade: x -14..14, z -33..-43, five frames signed with the real dungeon sites.
+ *  Tavern: x 35..48, z 33..46 (upper floor plate at y=70, stair arrives at (47, 70, 45)).
  *  Blacksmith: x -52..-38, z 58..72. Training yard: x -104..-60, z 58..104.
  *  City blocks (between streets), cols: 32..52, 58..106, -106..-58, -52..-32 (x), same for z rows.
  */

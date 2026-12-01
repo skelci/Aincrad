@@ -58,6 +58,8 @@ public final class TownHousing {
     private static final Material[] LIGHT = PLASTER;
 
     public static void build(World w) {
+        doorsPlaced = 0;
+        kitsPlaced = 0;
         row(w, 32, 52, -32, BlockFace.SOUTH, 11, 101, null, 3);
         rowV(w, 52, -52, -43, BlockFace.EAST, 10, 102, null);
         rowV(w, 52, -95, -69, BlockFace.EAST, 11, 103, null);
@@ -117,7 +119,12 @@ public final class TownHousing {
         parkP2(w);
         parkP3(w);
         refreshPanes(w);
+        Bukkit.getLogger().info("[Aincrad] Housing: " + doorsPlaced + " doors, "
+                + kitsPlaced + " furnished units");
     }
+
+    private static int doorsPlaced = 0;
+    private static int kitsPlaced = 0;
 
     private static void row(World w, int a1, int a2, int pf, BlockFace face, int depth,
                             int sb, int[][] alley, int showCount) {
@@ -224,6 +231,19 @@ public final class TownHousing {
         int[] ab = at(rC, 1, pf, pin, runX);
         set(w, ab[0], G + 1, ab[1], AIR);
         set(w, ab[0], G + 2, ab[1], AIR);
+        // Every unit gets a real door. The row used to leave a bare arch, so the whole
+        // residential quarter read as abandoned shells with no way to shut anyone out.
+        Material doorMat = switch ((sd >>> 3) % 3) {
+            case 0 -> Material.OAK_DOOR;
+            case 1 -> Material.DARK_OAK_DOOR;
+            default -> Material.SPRUCE_DOOR;
+        };
+        doorWood(w, dc[0], dc[1], face, doorMat);
+        doorsPlaced++;
+        if (!showcase) {
+            kit(w, a1, a2, pf, pin, runX, face, depth, h, sd);
+            kitsPlaced++;
+        }
         int pxA = -1;
         if (rC + 3 <= a2 - 1) pxA = rC + 2;
         else if (rC + 2 <= a2 - 1) pxA = rC + 1;
@@ -284,11 +304,53 @@ public final class TownHousing {
         }
     }
 
-    private static void openDoor(World w, int x, int z) {
-        org.bukkit.block.Block b = w.getBlockAt(x, G + 1, z);
-        if (!(b.getBlockData() instanceof Door d)) return;
-        d.setOpen(true);
-        b.setBlockData(d);
+    /**
+     * Minimal furnishings for a non-showcase unit: bed, workbench, barrel, doorway carpet
+     * and one hanging light. Before this, 36 of the 39 rows were empty boxes with an open
+     * arch and no light source at all.
+     */
+    private static void kit(World w, int a1, int a2, int pf, int pin, boolean runX,
+                            BlockFace face, int depth, int h, int sd) {
+        int rC = (a1 + a2) / 2;
+        BlockFace in = face.getOppositeFace();
+        if (depth >= 5) {
+            int[] head = at(rC, depth - 2, pf, pin, runX);
+            int[] foot = at(rC, depth - 3, pf, pin, runX);
+            Bed bd = (Bed) Bukkit.createBlockData(RED_BED);
+            bd.setFacing(in);
+            bd.setPart(Bed.Part.HEAD);
+            w.getBlockAt(head[0], G + 1, head[1]).setBlockData(bd);
+            Bed ft = (Bed) Bukkit.createBlockData(RED_BED);
+            ft.setFacing(in);
+            ft.setPart(Bed.Part.FOOT);
+            w.getBlockAt(foot[0], G + 1, foot[1]).setBlockData(ft);
+            if (rC + 1 <= a2 - 1) {
+                int[] c = at(rC + 1, depth - 2, pf, pin, runX);
+                set(w, c[0], G + 1, c[1], Material.CRAFTING_TABLE);
+            }
+            if (rC - 1 >= a1 + 1) {
+                int[] c = at(rC - 1, depth - 2, pf, pin, runX);
+                set(w, c[0], G + 1, c[1], BARREL);
+                if (h >= 8) set(w, c[0], G + 2, c[1], BARREL);
+            }
+            if (depth - 4 >= 2) {
+                int[] st = at(rC, depth - 4, pf, pin, runX);
+                set(w, st[0], G + 1, st[1], Material.OAK_STAIRS);
+            }
+        }
+        for (int k = 1; k <= Math.min(3, depth - 2); k++) {
+            int[] c = at(rC, k, pf, pin, runX);
+            if (w.getBlockAt(c[0], G + 1, c[1]).getType() == Material.AIR)
+                set(w, c[0], G + 1, c[1], RED_CARPET);
+        }
+        int ly = Math.max(3, h - 1);
+        int[] lc = at(rC, Math.max(2, depth / 2), pf, pin, runX);
+        try {
+            org.bukkit.block.Block lb = w.getBlockAt(lc[0], G + ly, lc[1]);
+            if (lb.getType() == Material.AIR)
+                lb.setBlockData(Bukkit.createBlockData("lantern[hanging=true]"));
+        } catch (IllegalArgumentException ignored) {
+        }
     }
 
     private static void interior(World w, int a1, int a2, int pf, int pin, boolean runX,
