@@ -22,7 +22,7 @@ public class QuestCommandHandler {
 
     public void handle(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage("§6[Quest] §fUsage: /aincrad quest <list|accept|turnin|abandon|progress>");
+            sender.sendMessage("§6[Quest] §fUsage: /aincrad quest <list|accept|turnin|abandon|progress|spot>");
             return;
         }
         QuestManager qm = QuestManager.getInstance();
@@ -33,8 +33,61 @@ public class QuestCommandHandler {
             case "abandon" -> handleAbandon(sender, args, qm);
 
             case "progress" -> handleProgress(sender, args, qm);
+            case "spot" -> handleSpot(sender, args);
             default -> sender.sendMessage("§cUnknown quest subcommand: " + args[1]);
         }
+    }
+
+    /** Op tool: place (or re-adopt) an investigation marker and report where it landed. */
+    private void handleSpot(CommandSender sender, String[] args) {
+        if (!(sender.hasPermission("aincrad.admin")
+                || (sender instanceof Player op && op.isOp()))) {
+            sender.sendMessage("§cOp only.");
+            return;
+        }
+        if (args.length < 3) {
+            sender.sendMessage("§cUsage: /aincrad quest spot <all|part of a target name> [world:<name>]");
+            sender.sendMessage("§7Targets: §f" + String.join("§7, §f", QuestWorld.targets()));
+            return;
+        }
+        String worldName = null;
+        StringBuilder rest = new StringBuilder();
+        for (int i = 2; i < args.length; i++) {
+            if (args[i].toLowerCase(java.util.Locale.ROOT).startsWith("world:")) {
+                worldName = args[i].substring(6);
+            } else if (!args[i].isEmpty()) {
+                rest.append(args[i]).append(' ');
+            }
+        }
+        String query = rest.toString().trim().toLowerCase(java.util.Locale.ROOT);
+        org.bukkit.World world;
+        if (worldName != null) {
+            world = org.bukkit.Bukkit.getWorld(worldName);
+            if (world == null) {
+                sender.sendMessage("§cUnknown world '" + worldName + "'. Known: §f"
+                        + org.bukkit.Bukkit.getWorlds().stream().map(w -> w.getName())
+                        .reduce((a, b) -> a + "§7, §f" + b).orElse("none"));
+                return;
+            }
+        } else if (sender instanceof Player player) {
+            world = player.getWorld();
+        } else {
+            world = org.bukkit.Bukkit.getWorlds().stream()
+                    .filter(w -> w.getName().endsWith("floor_1"))
+                    .findFirst()
+                    .orElse(org.bukkit.Bukkit.getWorlds().get(0));
+        }
+        if (query.isEmpty()) query = "all";
+        int placed = 0;
+        for (String target : QuestWorld.targets()) {
+            if (!query.equals("all") && !target.toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                continue;
+            }
+            String where = QuestWorld.placeMarker(world, target);
+            if (where == null) sender.sendMessage("§cNo reachable ground near the " + target + " anchor.");
+            else { sender.sendMessage("§a" + where); placed++; }
+        }
+        if (placed == 0) sender.sendMessage("§cNo marker matched '" + query + "'.");
     }
 
     private void handleList(CommandSender sender, QuestManager qm) {
