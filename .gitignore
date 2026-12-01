@@ -17,3 +17,5 @@ deploy/server/world/
 deploy/server/world_nether/
 deploy/server/world_the_end/
 data_backups/
+deploy/server/paper.jar
+deploy/server/mods/
