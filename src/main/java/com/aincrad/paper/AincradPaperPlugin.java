@@ -377,9 +377,10 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
 
     /**
      * Keeps the town core loaded (plaza + Market Hall + Guild Hall). forceload takes
-     * BLOCK coordinates, so the hall x-ranges -55..-33 and 33..55 become -64..79.
-     * Without this the town chunks unload whenever nobody is in town, and anything
-     * stored in them — service NPCs included — reads as missing.
+     * BLOCK coordinates on this build, so the box below (-64..79, -16..31) is chunks
+     * -4..4 / -1..1 - 27 of them, not thousands. Without this the town chunks unload
+     * whenever nobody is in town, and anything stored in them - service NPCs included
+     * - reads as missing.
      */
     private void forceLoadTownCore(org.bukkit.World world) {
         forceLoadTownCore();
@@ -392,6 +393,12 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
     private void forceLoadTownCore() {
         if (townForceloaded || ++townForceloadTries > 60) return;
         try {
+            // Verified on this Paper build: forceload takes BLOCK coordinates (a request
+            // for chunks "7 7 8 8" marks only [0,0]), so the box below is blocks
+            // -64..79 x -16..31 = chunks -4..4 / -1..1 = 27 chunks. Remove first: past
+            // experiments left stray boxes far outside town ([0,-22], [24,15], ...).
+            org.bukkit.Bukkit.dispatchCommand(org.bukkit.Bukkit.getConsoleSender(),
+                    "execute in aincrad:floor_1 run forceload remove all");
             townForceloaded = org.bukkit.Bukkit.dispatchCommand(org.bukkit.Bukkit.getConsoleSender(),
                     "execute in aincrad:floor_1 run forceload add -64 -16 79 31");
             if (townForceloaded) {

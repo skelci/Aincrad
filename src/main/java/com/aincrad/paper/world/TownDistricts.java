@@ -101,6 +101,9 @@ public final class TownDistricts {
         TownKit.win2(w, 35, G + 2, 42, BlockFace.WEST);
         TownKit.win2(w, 47, G + 2, 43, BlockFace.EAST);
         TownKit.box(w, 35, 33, 48, 46, G + 6, G + 6, Material.SPRUCE_PLANKS);
+        // Stairwell opening: the plate was solid right over the top step, so the whole
+        // second storey (beds included) was unreachable scenery.
+        TownKit.box(w, 44, 44, 47, 45, G + 6, G + 6, Material.AIR);
         for (int y = 7; y <= 10; y++) {
             for (int x = 35; x <= 48; x++) {
                 TownKit.set(w, x, G + y, 33, Material.WHITE_TERRACOTTA);
@@ -169,7 +172,7 @@ public final class TownDistricts {
         table(w, 37, 42);
         table(w, 43, 43);
         table(w, 43, 36);
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= 6; i++) {
             if (i > 1) TownKit.box(w, 41 + i, 45, 41 + i, 45, G + 1, G + i - 1, Material.SPRUCE_PLANKS);
             TownKit.stair(w, 41 + i, G + i, 45, BlockFace.EAST, Material.SPRUCE_STAIRS);
         }
@@ -279,7 +282,9 @@ public final class TownDistricts {
         TownKit.box(w, -86, 58, -83, 58, G + 5, G + 5, Material.STONE_BRICKS);
         TownKit.box(w, -60, 78, -60, 80, G + 5, G + 5, Material.STONE_BRICKS);
         sets(w, G + 4, new int[][]{{-85, 58, 0}, {-84, 58, 0}}, Material.LANTERN);
-        TownKit.set(w, -87, G + 2, 58, Material.OAK_SIGN);
+        TownKit.set(w, -87, G + 2, 58, Material.AIR);
+        TownKit.sign(w, -88, G + 2, 57, 0, "§1Training Yard", "§7Dummies + sparring",
+                "§7Lv 1 and up", "§8not the plaza");
         sets(w, G + 3, new int[][]{{-87, 58, 0}, {-82, 58, 0}}, Material.RED_BANNER);
         for (int[] c : new int[][]{{-104, 58}, {-60, 58}, {-104, 104}, {-60, 104}}) tower(w, c[0], c[1]);
 

@@ -15,9 +15,25 @@ public class PlazaGenerator {
 
     private PlazaGenerator() {}
 
+    /**
+     * Sentinel cell: the corner-tower lantern room. It is written by ringWall on every
+     * build and nothing else touches it, so it is a safe "town exists" probe. (The old
+     * probe looked for a beacon at G+21, which the tower redesign no longer places there,
+     * and would have rebuilt the whole town on every single start.)
+     */
+    public static boolean townBuilt(World w) {
+        return w.getBlockAt(WALL + 1, G + 20, WALL + 1).getType() == Material.SEA_LANTERN
+                || w.getBlockAt(-WALL - 1, G + 20, -WALL - 1).getType() == Material.SEA_LANTERN;
+    }
+
+    /** Drop the sentinel so the next startup rebuilds the town (used by /aincrad town rebuild). */
+    public static void markTownDirty(World w) {
+        w.getBlockAt(WALL + 1, G + 20, WALL + 1).setType(Material.AIR, false);
+        w.getBlockAt(-WALL - 1, G + 20, -WALL - 1).setType(Material.AIR, false);
+    }
+
     public static void generatePlaza(World w) {
-        if (w.getBlockAt(WALL, G + 21, WALL).getType() == Material.BEACON
-                || w.getBlockAt(WALL, G + 21, -WALL).getType() == Material.BEACON) {
+        if (townBuilt(w)) {
             return;
         }
         long t0 = System.currentTimeMillis();
@@ -75,6 +91,20 @@ public class PlazaGenerator {
         TownKit.lampTall(w, -24, 24);
         TownKit.lampTall(w, 24, -24);
         TownKit.lampTall(w, -24, -24);
+
+        // Ring road and secondary streets had no light at all - the whole perimeter
+        // (roughly 4 x 240 blocks) went black the moment you left the avenues.
+        for (int p = -96; p <= 96; p += 16) {
+            TownKit.lamp(w, p, 106);
+            TownKit.lamp(w, p, -106);
+            TownKit.lamp(w, 106, p);
+            TownKit.lamp(w, -106, p);
+        }
+        int[][] crossings = {
+                {58, 20}, {58, -20}, {-58, 20}, {-58, -20},
+                {20, 58}, {-20, 58}, {20, -58}, {-20, -58}
+        };
+        for (int[] c : crossings) TownKit.lampTall(w, c[0], c[1]);
     }
 
     private static void ringWall(World w) {
@@ -124,12 +154,26 @@ public class PlazaGenerator {
                 int tx = cx * WALL, tz = cz * WALL;
                 TownKit.box(w, tx - 7, tz - 7, tx + 7, tz + 7, G + 1, G + 22, Material.CRACKED_STONE_BRICKS);
                 TownKit.box(w, tx - 5, tz - 5, tx + 5, tz + 5, G + 23, G + 25, Material.STONE_BRICKS);
-                TownKit.box(w, tx - 1, tz - 1, tx + 1, tz + 1, G + 1, G + 19, Material.AIR);
+                // Shaft all the way through the cap: the old 19-tall hollow stopped eight
+                // blocks below the beacon, so the beacon was solid masonry with no beam.
+                TownKit.box(w, tx - 1, tz - 1, tx + 1, tz + 1, G + 1, G + 25, Material.AIR);
                 TownKit.pave(w, tx - 1, tz - 1, tx + 1, tz + 1);
                 for (int y = 1; y <= 19; y += 6) {
                     TownKit.set(w, tx, G + y, tz - cz * 6, Material.LANTERN);
                 }
-                TownKit.set(w, tx, G + 21, tz, Material.BEACON);
+                // Real beacon: gold course underneath, block at street level, glass case,
+                // so it actually throws a beam instead of being walled in at y+21.
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        w.getBlockAt(tx + dx, G - 1, tz + dz).setType(Material.GOLD_BLOCK);
+                TownKit.set(w, tx, G, tz, Material.BEACON);
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dz == 0) continue;
+                        TownKit.set(w, tx + dx, G + 1, tz + dz, Material.GLASS);
+                        TownKit.set(w, tx + dx, G + 2, tz + dz, Material.GLASS);
+                    }
+                TownKit.set(w, tx + 1, G + 20, tz + 1, Material.SEA_LANTERN);
                 for (int dx = -7; dx <= 7; dx += 14) {
                     for (int dz = -7; dz <= 7; dz += 14) {
                         TownKit.set(w, tx + dx, G + 23, tz + dz, Material.GOLD_BLOCK);

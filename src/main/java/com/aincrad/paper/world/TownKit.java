@@ -116,6 +116,31 @@ public final class TownKit {
         pot(w, x, G + 1, z, flower);
     }
 
+    /**
+     * Ground sign with text. Signs placed via setType() carry no lines and pop off
+     * without support, which is how several town signs ended up blank or missing.
+     */
+    public static void sign(World w, int x, int y, int z, int rotation, String... lines) {
+        set(w, x, y - 1, z, Material.OAK_FENCE);
+        org.bukkit.block.Block b = w.getBlockAt(x, y, z);
+        b.setBlockData(Bukkit.createBlockData("oak_sign[rotation=" + rotation + "]"));
+        writeSign(b, lines);
+    }
+
+    /** Wall sign. {@code facing} is the direction the sign points at the reader. */
+    public static void wallSign(World w, int x, int y, int z, String facing, String... lines) {
+        org.bukkit.block.Block b = w.getBlockAt(x, y, z);
+        b.setBlockData(Bukkit.createBlockData("oak_wall_sign[facing=" + facing + "]"));
+        writeSign(b, lines);
+    }
+
+    private static void writeSign(org.bukkit.block.Block b, String... lines) {
+        if (b.getState() instanceof org.bukkit.block.Sign s) {
+            for (int i = 0; i < Math.min(4, lines.length); i++) s.setLine(i, lines[i]);
+            s.update();
+        }
+    }
+
     public static void pot(World w, int x, int y, int z, Material flower) {
         w.getBlockAt(x, y, z).setType(Material.AIR, false);
         String key = flower.getKey().getKey();
@@ -192,7 +217,11 @@ public final class TownKit {
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0, 1, 0}}) {
                 org.bukkit.block.Block nb = b.getRelative(d[0], d.length > 2 ? d[2] : 0, d[1]);
                 Material m = nb.getType();
-                if (m != Material.AIR) nb.setType(m, true);
+                // Only solid neighbours matter for pane connection. Re-running physics on
+                // decorative neighbours pops them off: this is what deleted the temple bell
+                // (and can delete hanging lanterns, carpets and chains) at the end of a build.
+                if (m == Material.AIR || !m.isSolid()) continue;
+                nb.setType(m, true);
             }
             b.setType(Material.GLASS_PANE, true);
         }
@@ -291,10 +320,21 @@ public final class TownKit {
         for (int x = ax1; x <= ax2; x++)
             for (int z = az1; z <= az2; z++) {
                 if (!(x == ax1 || x == ax2 || z == az1 || z == az2)) continue;
-                if (gate1 != null) {
+                if (gate1 != null && gate2 != null) {
                     int gx = gate1[0], gz = gate1[1], gx2 = gate2[0], gz2 = gate2[1];
-                    if ((z == az1 || z == az2) && x >= Math.min(gx, gx2) && x <= Math.max(gx, gx2)) continue;
-                    if ((x == ax1 || x == ax2) && z >= Math.min(gz, gz2) && z <= Math.max(gz, gz2)) continue;
+                    int gx1 = Math.min(gx, gx2), gx3 = Math.max(gx, gx2);
+                    int gz1 = Math.min(gz, gz2), gz3 = Math.max(gz, gz2);
+                    boolean flushZ = gz1 == gz3 && (gz1 == az1 || gz1 == az2);
+                    boolean flushX = gx1 == gx3 && (gx1 == ax1 || gx1 == ax2);
+                    if (flushZ || flushX) {
+                        // Open only the wall the gate actually lies on, otherwise the hedge
+                        // loses a gap on the opposite side and the corner posts come open too.
+                        if (flushZ && z == gz1 && x >= gx1 && x <= gx3) continue;
+                        if (flushX && x == gx1 && z >= gz1 && z <= gz3) continue;
+                    } else {
+                        if ((z == az1 || z == az2) && x >= gx1 && x <= gx3) continue;
+                        if ((x == ax1 || x == ax2) && z >= gz1 && z <= gz3) continue;
+                    }
                 }
                 for (int y = 1; y <= h; y++) leaf(w, x, G + y, z);
             }

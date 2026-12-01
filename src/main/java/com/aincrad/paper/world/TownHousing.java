@@ -246,11 +246,11 @@ public final class TownHousing {
         win2(w, bc[0], G + 6, bc[1], face.getOppositeFace());
         if ((((sd >>> 7) & 3) == 0 || showcase) && !((pxA != -1 && pxA <= rC - 2 && rC - 2 <= pxA + 1))
                 && rC - 2 != rC) {
-            int[] pc = at(rC - 2, 0, pf, pin, runX);
+            int[] pc = at(rC - 2, -1, pf, pin, runX);
             planter(w, pc[0], pc[1], pick(FLOWERS, sd));
         }
         if (pxA != -1 && (pxA < rC - 2 || pxA > rC + 2) && (pxA + 1 < rC + 2 || pxA > rC + 2)) {
-            int[] pc = at(rC + 2, 0, pf, pin, runX);
+            int[] pc = at(rC + 2, -1, pf, pin, runX);
             if (pxA != rC + 2 && pxA != rC + 1) planter(w, pc[0], pc[1], pick(FLOWERS, sd + 3));
         }
         if (wood && !showcase) {
@@ -306,6 +306,9 @@ public final class TownHousing {
             }
         int[] fc = at(rC, depth - 1, pf, pin, runX);
         set(w, fc[0], G + 1, fc[1], CAMPFIRE);
+        // Real flue: the hearth used to be capped by its own brick surround, so every
+        // showcase house filled with smoke particles.
+        for (int y = 2; y <= 8; y++) set(w, fc[0], G + y, fc[1], Material.AIR);
         for (int y = 9; y <= 12; y++) set(w, fc[0], G + y, fc[1], BRICKS);
         set(w, fc[0], G + 13, fc[1], CAMPFIRE);
         int rA = a1 + 1;
@@ -447,7 +450,7 @@ public final class TownHousing {
         flowers(w, -95, -95, -87, -90);
         for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++) {
-                set(w, -77 + dx, G + 4, -76 + dz, SPRUCE_SLAB);
+                set(w, -76 + dx, G + 4, -76 + dz, SPRUCE_SLAB);
             }
         set(w, -77, G + 1, -77, SPRUCE_FENCE);
         set(w, -77, G + 2, -77, SPRUCE_FENCE);
@@ -578,6 +581,18 @@ public final class TownHousing {
         set(w, x + 1, G + 1, z, SPRUCE_FENCE);
         set(w, x + 1, G + 2, z, SPRUCE_FENCE);
         set(w, x, G + 2, z, SPRUCE_PLANKS);
+        // The board used to be a bare plank. Mount a readable sign facing the plaza.
+        if (Math.abs(x) >= Math.abs(z)) {
+            if (x >= 0) wallSign(w, x - 1, G + 2, z, "west", "§1§lNotice", "§7No mobs in town",
+                    "§7Toll: none", "§8Aincrad charter");
+            else wallSign(w, x + 1, G + 2, z, "east", "§1§lNotice", "§7No mobs in town",
+                    "§7Toll: none", "§8Aincrad charter");
+        } else {
+            if (z >= 0) wallSign(w, x, G + 2, z - 1, "south", "§1§lNotice", "§7No mobs in town",
+                    "§7Toll: none", "§8Aincrad charter");
+            else wallSign(w, x, G + 2, z + 1, "north", "§1§lNotice", "§7No mobs in town",
+                    "§7Toll: none", "§8Aincrad charter");
+        }
     }
 
     private static void bench(World w, int x, int z, BlockFace face) {

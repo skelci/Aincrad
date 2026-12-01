@@ -27,7 +27,16 @@ public final class TownCore {
     };
     private static final Material[] STALL_GOODS = {
             Material.PUMPKIN, Material.CARVED_PUMPKIN, Material.MELON, Material.HAY_BLOCK,
-            Material.NETHER_WART, Material.EMERALD_BLOCK, Material.GOLD_BLOCK, Material.DIAMOND_BLOCK
+            Material.NETHER_WART, Material.BARREL, Material.COMPOSTER, Material.SMOOTH_STONE
+    };
+    // The arcade used to sell eight nameless "Dungeon No. N" portals; there are five
+    // sites and each has a name, a recommended level and a distance worth printing.
+    private static final String[][] DUNGEON_SIGNS = {
+            {"The Rusty Sword", "3", "420", "Illuyong's Whelp"},
+            {"Goblin Warrens", "6", "420", "Goblin King"},
+            {"Flooded Crypt", "9", "444", "Drowned Lord"},
+            {"Spider's Lair", "11", "460", "Broodmother"},
+            {"Crystal Caverns", "13", "492", "Ilfang"},
     };
     private static final Material[] AWNINGS = {
             Material.RED_WOOL, Material.YELLOW_WOOL, Material.BLUE_WOOL,
@@ -199,9 +208,11 @@ public final class TownCore {
             slab(w, x, G + 5, 7, Material.POLISHED_ANDESITE_SLAB);
             set(w, x, G + 1, 6, Material.POLISHED_ANDESITE_SLAB);
         }
-        bellTower(w);
         box(w, -10, -19, 10, 5, G + 20, G + 21, Material.STONE_BRICKS);
         roofCap(w, -10, -19, 10, 5, G + 22, Material.STONE_BRICK_SLAB);
+        // After the roof: bellTower used to run first and the roof box immediately
+        // re-filled its cells, burying bell, lantern and glowstone under stone bricks.
+        bellTower(w);
         set(w, 2, G + 28, -7, Material.GOLD_BLOCK);
         set(w, 2, G + 29, -7, Material.END_ROD);
         templeInterior(w);
@@ -224,8 +235,15 @@ public final class TownCore {
             for (int z = -18; z <= -16; z++)
                 set(w, x, G + 22, z, Material.GLOWSTONE);
         set(w, -8, G + 22, -17, TownKit.chain());
-        set(w, -8, G + 21, -17, Material.BELL);
         set(w, -8, G + 20, -17, Material.LANTERN);
+        // The bell must hang from the chain: a default (floor-mounted) bell sitting over a
+        // lantern has no support, so the first block update after the build pops it to air.
+        org.bukkit.block.Block bellCell = w.getBlockAt(-8, G + 21, -17);
+        try {
+            bellCell.setBlockData(Bukkit.createBlockData("minecraft:bell[attachment=ceiling]"));
+        } catch (IllegalArgumentException bad) {
+            set(w, -8, G + 21, -17, Material.BELL);
+        }
         box(w, -9, -18, -7, -16, G + 23, G + 23, Material.GOLD_BLOCK);
         box(w, -8, -17, -8, -17, G + 24, G + 24, Material.GOLD_BLOCK);
     }
@@ -390,6 +408,9 @@ public final class TownCore {
         hangingLantern(w, 44, G + 6, 0);
         box(w, 54, -1, 54, 1, G + 1, G + 2, Material.BRICKS);
         set(w, 54, G + 2, 0, Material.CAMPFIRE);
+        // Flue: the hearth had a solid roof directly over it and filled the hall with smoke.
+        for (int y = 3; y <= 10; y++) set(w, 54, G + y, 0, Material.AIR);
+        set(w, 54, G + 11, 0, Material.BRICKS);
         for (int tz : new int[]{-4, 4}) {
             for (int x = 39; x <= 47; x += 4) set(w, x, G + 1, tz, Material.DARK_OAK_LOG);
             box(w, 38, tz, 48, tz, G + 2, G + 2, Material.DARK_OAK_PLANKS);
@@ -564,8 +585,8 @@ public final class TownCore {
         win2Sill(w, 14, G + 3, -41, BlockFace.EAST, Material.CUT_SANDSTONE);
         win2Sill(w, -14, G + 3, -36, BlockFace.WEST, Material.CUT_SANDSTONE);
         win2Sill(w, 14, G + 3, -36, BlockFace.EAST, Material.CUT_SANDSTONE);
-        for (int i = 0; i < 8; i++) {
-            int lx = -12 + i * 3;
+        for (int i = 0; i < DUNGEON_SIGNS.length; i++) {
+            int lx = -10 + i * 5;
             Material col = FLOOR_COLORS[i];
             for (int y = 1; y <= 5; y++) {
                 set(w, lx, G + y, -42, Material.OBSIDIAN);
@@ -577,7 +598,11 @@ public final class TownCore {
                 set(w, x, G + 2, -42, col);
                 set(w, x, G + 2, -41, col);
             }
-            wallSignSouth(w, lx + 1, G + 4, -42, i, "§4§lDungeon", "§cNo. " + (i + 1), "", "§4Danger");
+            wallSignSouth(w, lx + 1, G + 4, -42, i,
+                    "§c§l" + DUNGEON_SIGNS[i][0],
+                    "§7Lv " + DUNGEON_SIGNS[i][1] + " §8· §7" + DUNGEON_SIGNS[i][2] + "m",
+                    "§4" + DUNGEON_SIGNS[i][3],
+                    "§8overland route");
             set(w, lx + 1, G + 2, -40, Material.END_ROD);
             set(w, lx, G + 2, -40, Material.GOLD_BLOCK);
             set(w, lx + 2, G + 2, -40, Material.GOLD_BLOCK);

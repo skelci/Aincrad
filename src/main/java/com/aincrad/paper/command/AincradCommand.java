@@ -16,7 +16,7 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of(
             "guild", "party", "quest", "progression", "dungeon", "economy", "item", "mob", "skill",
-            "stat", "floor",
+            "stat", "floor", "town", "boss",
             "restock", "restockall", "rebuild", "purgevanilla", "mobcount", "lastchange", "help",
             "ambient", "treecount", "stonecount"
     );
@@ -186,6 +186,33 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
                     fd.rebuildSite(Integer.parseInt(args[1]));
                 }
                 sender.sendMessage("§aDungeon rebuild complete.");
+                return true;
+            }
+            case "town" -> {
+                if (!sender.hasPermission("aincrad.admin")) {
+                    sender.sendMessage("§cAdmin only");
+                    return true;
+                }
+                var fdT = plugin.getFloorDungeons();
+                var fwT = fdT == null ? null : fdT.worldForFloor(1);
+                if (fwT == null) { sender.sendMessage("§cfloor_1 not loaded"); return true; }
+                String sub = args.length < 2 ? "status" : args[1].toLowerCase(java.util.Locale.ROOT);
+                if (sub.equals("status")) {
+                    sender.sendMessage(com.aincrad.paper.world.PlazaGenerator.townBuilt(fwT)
+                            ? "§aTown sentinel set - next start keeps the town as built."
+                            : "§eTown sentinel clear - next start rebuilds the town.");
+                    return true;
+                }
+                if (sub.equals("rebuild")) {
+                    sender.sendMessage("§eRebuilding Floor 1 town... this stalls the server.");
+                    long t0 = System.currentTimeMillis();
+                    com.aincrad.paper.world.PlazaGenerator.markTownDirty(fwT);
+                    com.aincrad.paper.world.PlazaGenerator.generatePlaza(fwT);
+                    sender.sendMessage("§aTown rebuilt in "
+                            + (System.currentTimeMillis() - t0) / 1000 + "s.");
+                    return true;
+                }
+                sender.sendMessage("§cUsage: /aincrad town <status|rebuild>");
                 return true;
             }
             case "restock" -> {
