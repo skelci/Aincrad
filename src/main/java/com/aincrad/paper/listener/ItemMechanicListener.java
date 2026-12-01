@@ -92,8 +92,12 @@ public class ItemMechanicListener implements Listener {
         }
         int lvl = com.aincrad.paper.progression.ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
+        int strAlloc = com.aincrad.paper.progression.ProgressionManager.getInstance()
+                .allocated(player.getUniqueId(),
+                        com.aincrad.paper.progression.PlayerProgression.Stat.STRENGTH);
         double damage = base * mult * skillMult
-                * (100.0 + com.aincrad.paper.progression.ProgressionManager.strengthOf(lvl)) / 100.0;
+                * (100.0 + com.aincrad.paper.progression.ProgressionManager.strengthOf(lvl)
+                    + 2.0 * strAlloc) / 100.0;
         event.setDamage(damage);
 
         if (weapon != null) {
@@ -215,17 +219,15 @@ public class ItemMechanicListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerHurt(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
-        if (event instanceof EntityDamageByEntityEvent byEntity) {
-            Entity src = byEntity.getDamager();
-            if (src instanceof LivingEntity mob) {
-                Integer lvl = mob.getPersistentDataContainer().get(KEY_MOB_LEVEL, PersistentDataType.INTEGER);
-                if (lvl != null) {
-                    event.setDamage(2.0 + lvl * 0.55);
-                }
-            }
-        }
+        // Mob damage now comes from the scaled attack_damage attribute. The old override here
+        // re-forced every tagged hit to 2 + 0.55*level, which bypassed armour, DEF and stances.
+        int pLevel = com.aincrad.paper.progression.ProgressionManager.getInstance()
+                .getProgression(player.getUniqueId()).getLevel();
         double defense = totalDefense(player);
-        double reduced = event.getDamage() * defenseBuff(player) * (100.0 / (100.0 + defense * 2.2));
+        double baseline = Math.max(1.0,
+                com.aincrad.paper.progression.ProgressionManager.levelDefense(Math.max(1, pLevel)));
+        double relative = Math.min(3.0, defense / baseline);
+        double reduced = event.getDamage() * defenseBuff(player) * (1.0 / (1.0 + 1.6 * relative));
         event.setDamage(Math.max(0.0, reduced));
 
         if (event.getFinalDamage() > 0.5) {

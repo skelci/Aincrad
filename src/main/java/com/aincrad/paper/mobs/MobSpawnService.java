@@ -185,7 +185,8 @@ public class MobSpawnService implements Listener {
         mob.customName(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
                 .legacyAmpersand().deserialize("&cLv" + lvl + " &f" + niceName(type)));
         mob.setCustomNameVisible(true);
-        buff(mob, 12 + 8.0 * lvl, 2.2 + 0.65 * lvl, 1.0);
+        buff(mob, com.aincrad.paper.progression.ProgressionManager.mobHealth(lvl, 26),
+                com.aincrad.paper.progression.ProgressionManager.mobDamage(lvl, 3.2), 1.0);
         mob.getPersistentDataContainer().set(KEY_MOB, PersistentDataType.STRING, "dungeon");
         mob.getPersistentDataContainer().set(KEY_MOB_LEVEL, PersistentDataType.INTEGER, lvl);
         mob.getPersistentDataContainer().set(KEY_MOB_NAME, PersistentDataType.STRING,
@@ -224,7 +225,8 @@ public class MobSpawnService implements Listener {
         mob.customName(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
                 .legacyAmpersand().deserialize("&cLv" + lvl + " &f" + niceName(type)));
         mob.setCustomNameVisible(true);
-        buff(mob, 22, 3.0, 1.0);
+        buff(mob, com.aincrad.paper.progression.ProgressionManager.mobHealth(lvl, 40),
+                com.aincrad.paper.progression.ProgressionManager.mobDamage(lvl, 4.0), 1.0);
         mob.getPersistentDataContainer().set(KEY_MOB, PersistentDataType.STRING, "dungeon");
         mob.getPersistentDataContainer().set(KEY_MOB_LEVEL, PersistentDataType.INTEGER, lvl);
         mob.getPersistentDataContainer().set(KEY_MOB_NAME, PersistentDataType.STRING,
@@ -264,7 +266,8 @@ public class MobSpawnService implements Listener {
         mob.customName(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
                 .legacyAmpersand().deserialize(label));
         mob.setCustomNameVisible(true);
-        buff(mob, 20 + 4.0 * lvl, 2.2 + 0.35 * lvl, 1.0);
+        buff(mob, com.aincrad.paper.progression.ProgressionManager.mobHealth(lvl, 18),
+                com.aincrad.paper.progression.ProgressionManager.mobDamage(lvl, 2.6), 1.0);
         mob.getPersistentDataContainer().set(KEY_MOB, PersistentDataType.STRING, "ambient");
         mob.getPersistentDataContainer().set(KEY_MOB_LEVEL, PersistentDataType.INTEGER, lvl);
         mob.getPersistentDataContainer().set(KEY_MOB_NAME, PersistentDataType.STRING, label);
@@ -312,7 +315,8 @@ public class MobSpawnService implements Listener {
                 .legacyAmpersand().deserialize("&4&l☠ " + name + " &r"));
         boss.setCustomNameVisible(true);
         boss.setGlowing(true);
-        buff(boss, 240 + 60.0 * level, 6.0 + 1.4 * level, 1.12);
+        buff(boss, com.aincrad.paper.progression.ProgressionManager.mobHealth(level, 200),
+                com.aincrad.paper.progression.ProgressionManager.mobDamage(level, 7.0), 1.12);
         boss.getPersistentDataContainer().set(KEY_MOB, PersistentDataType.STRING, "dungeon_boss");
         boss.getPersistentDataContainer().set(KEY_MOB_LEVEL, PersistentDataType.INTEGER, level);
         boss.getPersistentDataContainer().set(KEY_MOB_NAME, PersistentDataType.STRING,
@@ -402,7 +406,8 @@ public class MobSpawnService implements Listener {
                         d.getZ() - creature.getLocation().getZ(),
                         d.getX() - creature.getLocation().getX())) - 90), 0);
                 if (dist < 1.9 && creature.getTicksLived() % 8 == 0) {
-                    target.damage(1.6 + level * 0.35, creature);
+                    target.damage(com.aincrad.paper.progression.ProgressionManager
+                            .mobDamage(level, 2.0), creature);
                 }
             }
         }
@@ -432,7 +437,8 @@ public class MobSpawnService implements Listener {
                         d.getZ() - creature.getLocation().getZ(),
                         d.getX() - creature.getLocation().getX())) - 90), 0);
                 if (dist < 3.0 && creature.getTicksLived() % 10 == 0) {
-                    target.damage(2.0 + level * 0.55, creature);
+                    target.damage(com.aincrad.paper.progression.ProgressionManager
+                            .mobDamage(level, 3.0), creature);
                 }
             }
         }

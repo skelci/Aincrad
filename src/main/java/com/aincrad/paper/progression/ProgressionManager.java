@@ -90,8 +90,54 @@ public final class ProgressionManager {
         return (int) Math.round(compoundBonus(2.0, level));
     }
 
+    /**
+     * Bonus health above the vanilla 20. Compounds on the same family as mob threat so the
+     * number of mob hits needed to kill a player stays roughly constant with level; the old
+     * 120x compound gave a level 20 player ~700 HP against 2-damage mobs (effectively immortal).
+     */
     public static double bonusHealth(int level) {
-        return compoundBonus(1.2, level);
+        return 20.0 * (Math.pow(STAT_GROWTH, Math.max(0, level - 1)) - 1.0);
+    }
+
+    /**
+     * Shared threat curve. Mobs of level N are calibrated against a player of level N, so a
+     * floor is only a walkover when the player has out-levelled it. 1.0 at level 1.
+     */
+    public static double threatScale(int level) {
+        return Math.pow(STAT_GROWTH, Math.max(0, level - 1));
+    }
+
+    public static double mobHealth(int level, double base) {
+        return Math.max(1.0, Math.round(base * threatScale(level)));
+    }
+
+    public static double mobDamage(int level, double base) {
+        return Math.max(0.5, base * threatScale(level));
+    }
+
+    public int allocated(UUID playerId, PlayerProgression.Stat stat) {
+        return getProgression(playerId).allocated(stat);
+    }
+
+    /** Spend unspent stat points. Returns an error string, or null on success. */
+    public String allocate(UUID playerId, PlayerProgression.Stat stat, int amount) {
+        PlayerProgression p = getProgression(playerId);
+        if (amount < 1) return "Amount must be at least 1.";
+        int room = PlayerProgression.MAX_ALLOCATED_PER_STAT - p.allocated(stat);
+        if (room <= 0) return PlayerProgression.MAX_ALLOCATED_PER_STAT + " points is the cap for that stat.";
+        int spend = Math.min(amount, room);
+        if (!p.spendStatPoints(spend)) {
+            return "You have " + p.getStatPoints() + " unspent stat points.";
+        }
+        p.setAllocated(stat, p.allocated(stat) + spend);
+        org.bukkit.entity.Player online = org.bukkit.Bukkit.getPlayer(playerId);
+        if (online != null) {
+            syncStats(online);
+            online.sendMessage("§6✦ §e" + stat + " §7now §f" + p.allocated(stat)
+                    + " §8(+" + spend + ", " + stat.effect() + ") §7— "
+                    + p.getStatPoints() + " points left");
+        }
+        return null;
     }
 
     public static double levelDefense(int level) {
@@ -127,6 +173,8 @@ public final class ProgressionManager {
         for (var m : instance.getModifiers())
             if (HP_MOD_ID.equals(m.getUniqueId())) instance.removeModifier(m);
         double bonus = bonusHealth(level);
+        int vit = getProgression(player.getUniqueId()).allocated(PlayerProgression.Stat.VITALITY);
+        if (vit > 0) bonus += 0.6 * threatScale(level) * vit;
         if (bonus > 0) {
             instance.addModifier(new org.bukkit.attribute.AttributeModifier(
                     HP_MOD_ID, "aincrad:level_health", bonus,

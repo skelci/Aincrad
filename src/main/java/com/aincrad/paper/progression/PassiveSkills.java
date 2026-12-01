@@ -42,7 +42,8 @@ public final class PassiveSkills {
                         .getProgression(p.getUniqueId()).getLevel();
                 syncSpeed(p);
                 StaminaService.tick(p);
-                double next = p.getHealth() + hpRegenPerTwoSeconds(level);
+                double regen = Math.max(hpRegenPerTwoSeconds(level), max * 0.01);
+                double next = p.getHealth() + regen;
                 if (next > max) next = max;
                 p.setHealth(next);
             }
@@ -64,6 +65,9 @@ public final class PassiveSkills {
         int level = ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
         double bonus = speedBonus(level);
+        int agi = ProgressionManager.getInstance()
+                .allocated(player.getUniqueId(), PlayerProgression.Stat.AGILITY);
+        bonus += 0.0006 * agi;
         if (bonus > 0) {
             inst.addModifier(new AttributeModifier(SPEED_MOD_ID, "aincrad:speed", bonus,
                     AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));

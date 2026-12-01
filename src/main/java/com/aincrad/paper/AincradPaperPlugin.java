@@ -177,6 +177,18 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
                     + " / " + String.format(java.util.Locale.ROOT, "%.0f", maxMp));
             sender.sendMessage("§eST: §f" + String.format(java.util.Locale.ROOT, "%.0f", st)
                     + " / " + String.format(java.util.Locale.ROOT, "%.0f", maxSt));
+            var prog = com.aincrad.paper.progression.ProgressionManager.getInstance()
+                    .getProgression(p.getUniqueId());
+            sender.sendMessage("§7Unspent: §f" + prog.getStatPoints() + " §7stat points, §f"
+                    + prog.getSkillPoints() + " §7skill points §8(/aincrad stat <str|vit|agi|spi>)");
+            sender.sendMessage("§7Allocated: §cSTR " + prog.allocated(com.aincrad.paper.progression
+                            .PlayerProgression.Stat.STRENGTH)
+                    + " §aVIT " + prog.allocated(com.aincrad.paper.progression
+                            .PlayerProgression.Stat.VITALITY)
+                    + " §eAGI " + prog.allocated(com.aincrad.paper.progression
+                            .PlayerProgression.Stat.AGILITY)
+                    + " §9SPIR " + prog.allocated(com.aincrad.paper.progression
+                            .PlayerProgression.Stat.SPIRIT));
             double hpRegen = com.aincrad.paper.progression.PassiveSkills.hpRegenPerTwoSeconds(lvl);
             double mpRate = com.aincrad.paper.progression.PassiveSkills.mpRegenPerSecond(lvl) * 100.0;
             double stRate = com.aincrad.paper.progression.StaminaService.regenPerTwoSeconds(lvl);

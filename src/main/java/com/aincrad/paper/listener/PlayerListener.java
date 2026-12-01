@@ -31,6 +31,17 @@ public class PlayerListener implements Listener {
     }
 
     @EventHandler
+    public void onSprintToggle(org.bukkit.event.player.PlayerToggleSprintEvent event) {
+        if (!event.isSprinting()) return;
+        org.bukkit.entity.Player p = event.getPlayer();
+        if (com.aincrad.paper.progression.StaminaService.current(p) < 1.0) {
+            event.setCancelled(true);
+            p.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+                    .legacyAmpersand().deserialize("§cOut of stamina — walk a moment"));
+        }
+    }
+
+    @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         event.getPlayer().sendMessage("§8§m-§c§m--------§8§m-§r §c§lAINCRAD§r §8§m-§c§m--------§8§m-");
         event.getPlayer().sendMessage("§7Floor 1 — Aincrad, the black iron castle.");

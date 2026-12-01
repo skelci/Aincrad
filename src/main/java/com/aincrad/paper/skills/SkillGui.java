@@ -78,12 +78,14 @@ public final class SkillGui implements InventoryHolder {
             int rank = PaperSkillService.state(player).rank(def.id());
             List<Component> lore = new ArrayList<>();
             lore.add(LEGACY.deserialize("§7" + def.description()));
-            lore.add(LEGACY.deserialize("§b" + def.mpCost() + " MP §8• §cCD " + def.cooldownSec()
+            lore.add(LEGACY.deserialize("§b" + (int) PaperSkillService.manaCost(player, def)
+                    + " MP §8• §cCD " + def.cooldownSec()
                     + "s §8• §aRank " + rank + "/" + def.maxRank()));
             lore.add(LEGACY.deserialize("§6Power §f" + fmtPower(def.power())
                     + " §8• §e" + def.usage() + " §8×" + def.usagePerRank() + "§7/rank"));
             lore.add(LEGACY.deserialize("§dLv " + def.requiredLevel()
-                    + " §8• §7Rank-up: §c" + def.upgradeCost() + " Col"));
+                    + " §8• §7Rank-up: §c" + def.upgradeCost() + " Col §8+ §c"
+                    + PaperSkillService.upgradePoints(def, Math.max(1, rank)) + " pts"));
             if (!ok) {
                 int lvl = com.aincrad.paper.progression.ProgressionManager.getInstance()
                         .getProgression(player.getUniqueId()).getLevel();
@@ -118,7 +120,8 @@ public final class SkillGui implements InventoryHolder {
 
         List<Component> lore = new ArrayList<>();
         lore.add(LEGACY.deserialize("§7" + def.description()));
-        lore.add(LEGACY.deserialize("§b" + def.mpCost() + " MP §8• §cCD "
+        lore.add(LEGACY.deserialize("§b" + (int) PaperSkillService.manaCost(player, def)
+                + " MP §8• §cCD "
                 + service.rankCooldownSec(def, rank) + "s §8• §fDMG x"
                 + String.format(java.util.Locale.ROOT, "%.2f", service.rankPower(def, rank))));
         lore.add(LEGACY.deserialize("§aRank " + rank + "§8/§a" + def.maxRank()
@@ -161,7 +164,8 @@ public final class SkillGui implements InventoryHolder {
         } else {
             upLore.add(LEGACY.deserialize("§7Requirement: §e" + Math.min(have, need) + "/" + need
                     + " " + PaperSkillService.usageLabel(def)));
-            upLore.add(LEGACY.deserialize("§7Cost: §6" + cost + " Col"));
+            upLore.add(LEGACY.deserialize("§7Cost: §6" + cost + " Col §8+ §c"
+                    + PaperSkillService.upgradePoints(def, Math.max(1, rank)) + " skill pts"));
             boolean can = have >= need;
             upLore.add(LEGACY.deserialize(can ? "§a✔ Click to rank up §f(+15% power, -5% CD)"
                     : "§c✖ Keep using the skill to train it"));

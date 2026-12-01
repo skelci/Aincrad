@@ -16,6 +16,7 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of(
             "guild", "party", "quest", "progression", "dungeon", "economy", "item", "mob", "skill",
+            "stat", "floor",
             "restock", "restockall", "rebuild", "purgevanilla", "mobcount", "lastchange", "help",
             "ambient", "treecount", "stonecount"
     );
@@ -60,6 +61,7 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
                 } else sender.sendMessage("Player only");
             }
             case "floor" -> handleFloor(sender, args);
+            case "stat" -> handleStat(sender, args);
             case "skillrank" -> {
                 if (sender instanceof org.bukkit.entity.Player pl && !pl.isOp()) {
                     sender.sendMessage("§cOp only.");
@@ -329,6 +331,44 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** Spend level-up stat points on a permanent attribute. */
+    private void handleStat(CommandSender sender, String[] args) {
+        if (!(sender instanceof org.bukkit.entity.Player player)) {
+            sender.sendMessage("§cPlayer only");
+            return;
+        }
+        var mgr = com.aincrad.paper.progression.ProgressionManager.getInstance();
+        var prog = mgr.getProgression(player.getUniqueId());
+        if (args.length < 3) {
+            sender.sendMessage("§6=== Attributes §7(Lv " + prog.getLevel() + ") ===");
+            for (var s : com.aincrad.paper.progression.PlayerProgression.Stat.values()) {
+                sender.sendMessage("§e" + s.name() + " §f" + prog.allocated(s)
+                        + " §8/ " + com.aincrad.paper.progression.PlayerProgression.MAX_ALLOCATED_PER_STAT
+                        + " §7— " + s.effect());
+            }
+            sender.sendMessage("§7Unspent: §f" + prog.getStatPoints() + " §7stat points, §f"
+                    + prog.getSkillPoints() + " §7skill points");
+            sender.sendMessage("§7Use: §f/aincrad stat <str|vit|agi|spi> [amount]");
+            return;
+        }
+        var stat = com.aincrad.paper.progression.PlayerProgression.Stat.parse(args[2]);
+        if (stat == null) {
+            sender.sendMessage("§cUnknown stat. Use §fstr§c, §fvit§c, §fagi§c or §fspi§c.");
+            return;
+        }
+        int amount = 1;
+        if (args.length > 3) {
+            try {
+                amount = Integer.parseInt(args[3]);
+            } catch (NumberFormatException e) {
+                sender.sendMessage("§cAmount must be a number.");
+                return;
+            }
+        }
+        String error = mgr.allocate(player.getUniqueId(), stat, amount);
+        if (error != null) sender.sendMessage("§c" + error);
+    }
+
     private void handleFloor(CommandSender sender, String[] args) {
         if (!(sender instanceof org.bukkit.entity.Player player)) {
             sender.sendMessage("Player only");
@@ -408,6 +448,7 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage("§f/aincrad progression - View progression");
         sender.sendMessage("§f/aincrad dungeon - Dungeon instances");
         sender.sendMessage("§f/aincrad economy - Col balance & payments");
+        sender.sendMessage("§f/aincrad stat - Spend attribute points");
     }
 
     @Override

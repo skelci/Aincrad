@@ -21,6 +21,11 @@ public final class StaminaService {
         return 0.4 + level * 0.03;
     }
 
+    /** Sprinting burns a tenth of the pool every two seconds, so ~20 s from full. */
+    public static double sprintDrainPerTwoSeconds(int level) {
+        return Math.max(2.0, maxStamina(level) * 0.10);
+    }
+
     public static double current(Player player) {
         int level = ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
@@ -48,13 +53,18 @@ public final class StaminaService {
         current(player);
     }
 
-    /** Regenerates stamina only when hunger is full, at a level-scaled rate. */
+    /** Sprinting burns stamina; it only regenerates when hunger is full. */
     public static void tick(Player player) {
-        if (player.isDead() || player.getFoodLevel() < 20) return;
+        if (player.isDead()) return;
         int level = ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
         double max = maxStamina(level);
         double value = current(player);
+        if (player.isSprinting()) {
+            setCurrent(player, value - sprintDrainPerTwoSeconds(level));
+            return;
+        }
+        if (player.getFoodLevel() < 20) return;
         if (value >= max) return;
         setCurrent(player, value + regenPerTwoSeconds(level));
     }

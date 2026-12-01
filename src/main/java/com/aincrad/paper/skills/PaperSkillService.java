@@ -92,7 +92,7 @@ public class PaperSkillService {
                 "Brace behind your blade: heavy damage reduction for a short time.",
                 16, 20, 4, Effect.BUFF_DEFENSE, 0.55, "USE", 5, 140, 5, "f1_ranch_trouble", Material.SHIELD));
         register(new SkillDef("heal", "Healing Touch",
-                "Channel moonlight to restore 4 hearts.",
+                "Channel moonlight to restore 14% of your health.",
                 20, 15, 4, Effect.HEAL, 8.0, "HEAL", 6, 140, 5, "f1_cull_the_foe", Material.GLISTERING_MELON_SLICE));
         register(new SkillDef("chaos_streak", "Chaos Streak",
                 "A wild flurry covering a wide cone.",
@@ -154,7 +154,18 @@ public class PaperSkillService {
 
     public static double maxMana(Player player) {
         int level = ProgressionManager.getInstance().getProgression(player.getUniqueId()).getLevel();
-        return 100 + ProgressionManager.statBonus(6.0, level);
+        double base = 100 + ProgressionManager.statBonus(6.0, level);
+        int spirit = ProgressionManager.getInstance().allocated(player.getUniqueId(),
+                com.aincrad.paper.progression.PlayerProgression.Stat.SPIRIT);
+        return base * (1.0 + 0.04 * spirit);
+    }
+
+    /**
+     * MP is priced as a constant share of the pool (the def value reads as a percentage of a
+     * level-1 pool), otherwise the exponential mana pool turns every skill into a free spam.
+     */
+    public static double manaCost(Player player, SkillDef def) {
+        return Math.max(1.0, Math.round(def.mpCost() * maxMana(player) / 100.0));
     }
 
     public static double mana(Player player) {
@@ -240,7 +251,12 @@ public class PaperSkillService {
     }
 
     public static int upgradeCost(SkillDef def, int rank) {
-        return def.upgradeCost() * (1 << (rank - 1));
+        return def.upgradeCost() * (int) Math.pow(3, rank - 1);
+    }
+
+    /** Skill points earned by levelling are consumed here; without this they were a dead number. */
+    public static int upgradePoints(SkillDef def, int rank) {
+        return Math.max(1, rank);
     }
 
     public void recordUsage(Player player, SkillDef def, int amount) {
@@ -279,12 +295,21 @@ public class PaperSkillService {
             return false;
         }
         int cost = upgradeCost(def, rank);
+        int points = upgradePoints(def, rank);
+        var progression = ProgressionManager.getInstance().getProgression(player.getUniqueId());
+        if (progression.getSkillPoints() < points) {
+            player.sendMessage("§cRanking up " + def.name() + " needs " + points
+                    + " skill point" + (points == 1 ? "" : "s") + " (you have "
+                    + progression.getSkillPoints() + ").");
+            return false;
+        }
         long bal = EconomyManager.getInstance().getBalance(player.getUniqueId()).getAmount();
         if (bal < cost) {
             player.sendMessage("§cNeed " + cost + " Col to rank up " + def.name() + " (have " + bal + ").");
             return false;
         }
         EconomyManager.getInstance().withdraw(player.getUniqueId(), new Col(cost), "skill_rankup_" + id);
+        progression.spendSkillPoints(points);
         st.uses.put(id, have - need);
         st.ranks.put(id, rank + 1);
         player.sendMessage("§6✦ §e" + def.name() + " §areached rank §e" + (rank + 1) + "§a!");
@@ -334,7 +359,7 @@ public class PaperSkillService {
         lore.add(LegacyComponentSerializer.legacyAmpersand()
                 .deserialize("§eRight-click §7to cast §8(slot " + (slot + 1) + ")"));
         lore.add(LegacyComponentSerializer.legacyAmpersand()
-                .deserialize("§b" + def.mpCost() + " MP §8• §cRank " + state(player).rank(def.id())));
+                .deserialize("§b" + (int) manaCost(player, def) + " MP §8• §cRank " + state(player).rank(def.id())));
         meta.lore(lore);
         meta.addEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 1, true);
         meta.getPersistentDataContainer().set(KEY_DRIVE, PersistentDataType.BYTE, (byte) slot);
@@ -383,9 +408,10 @@ public class PaperSkillService {
             action(player, "§cOn cooldown: " + (readyAt - System.currentTimeMillis()) / 1000 + "s");
             return;
         }
+        double cost = manaCost(player, def);
         double mp = mana(player);
-        if (mp < def.mpCost()) {
-            player.sendMessage("§cNot enough MP (" + def.mpCost() + " needed).");
+        if (mp < cost) {
+            player.sendMessage("§cNot enough MP (" + (int) cost + " needed).");
             return;
         }
         if (def.effect() == Effect.AIR_CONE && player.isOnGround()) {
@@ -394,7 +420,7 @@ public class PaperSkillService {
         }
 
         int rank = state(player).rank(def.id());
-        MANA.put(player.getUniqueId(), mp - def.mpCost());
+        MANA.put(player.getUniqueId(), mp - cost);
         player.swingMainHand();
         cds.put(def.id(), System.currentTimeMillis() + rankCooldownSec(def, rank) * 1000L);
         cast(player, def, rank);
@@ -442,18 +468,18 @@ public class PaperSkillService {
             case DASH_CONE -> recordUsage(player, def, dash(player, rankPower(def, rank), dashRange(rank)));
             case AOE -> recordUsage(player, def, hitCone(player, rankPower(def, rank), 4.5, -1.0));
             case HEAL -> {
-                heal(player, rankPower(def, rank));
+                heal(player, healAmount(player, rankPower(def, rank), 0.14));
                 recordUsage(player, def, 1);
                 particle(ParticleNames.of("HAPPY_VILLAGER", "VILLAGER_HAPPY"), player.getEyeLocation(), 25);
             }
             case MASS_HEAL -> {
                 int healed = 0;
-                heal(player, rankPower(def, rank));
+                heal(player, healAmount(player, rankPower(def, rank), 0.09));
                 healed++;
                 for (var e2 : player.getWorld().getNearbyEntities(player.getLocation(), 8, 8, 8,
                         Player.class::isInstance)) {
                     if (e2 instanceof Player mate && mate != player) {
-                        heal(mate, rankPower(def, rank));
+                        heal(mate, healAmount(mate, rankPower(def, rank), 0.09));
                         healed++;
                     }
                 }
@@ -481,7 +507,7 @@ public class PaperSkillService {
     }
 
     private void applyRegen(Player player, SkillDef def, int rank) {
-        double perTick = rankPower(def, rank);
+        double perTick = healAmount(player, rankPower(def, rank), 0.035);
         var holder = new int[]{0};
         Bukkit.getScheduler().runTaskTimer(plugin, t -> {
             holder[0]++;
@@ -583,6 +609,12 @@ public class PaperSkillService {
         }, 0L, 2L);
     }
 
+    private static double healAmount(Player player, double flat, double fraction) {
+        Double max = ProgressionManager.currentMaxHealth(player);
+        double pool = max == null ? 20.0 : max;
+        return Math.max(flat, pool * fraction);
+    }
+
     private void heal(Player player, double amount) {
         double max = 20.0;
         for (String key : new String[]{"generic.max_health", "max_health"}) {
@@ -645,7 +677,7 @@ public class PaperSkillService {
         for (SkillDef def : SKILLS.values()) {
             boolean ok = meetsReqs(player, def);
             String status = ok ? "§a" : "§8";
-            player.sendMessage(status + def.name() + " §7- " + def.mpCost() + " MP, "
+            player.sendMessage(status + def.name() + " §7- " + (int) manaCost(player, def) + " MP, "
                     + def.cooldownSec() + "s cd" + (ok ? "" : " §8[locked]"));
         }
     }

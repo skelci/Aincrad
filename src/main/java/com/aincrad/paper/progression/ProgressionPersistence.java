@@ -55,6 +55,9 @@ public final class ProgressionPersistence {
                 y.set(base + "skillPoints", p.getSkillPoints());
                 y.set(base + "statPoints", p.getStatPoints());
                 y.set(base + "ngPlus", p.getNgPlusCount());
+                for (PlayerProgression.Stat s : PlayerProgression.Stat.values()) {
+                    if (p.allocated(s) > 0) y.set(base + "allocated." + s.name(), p.allocated(s));
+                }
                 y.set(base + "milestones", p.getMilestonesAchieved().stream().map(Enum::name).toList());
             }
             File f = file();
@@ -91,6 +94,9 @@ public final class ProgressionPersistence {
                 int sp = players.getInt(base + "skillPoints", 0);
                 int stp = players.getInt(base + "statPoints", 0);
                 int ng = players.getInt(base + "ngPlus", 0);
+                for (PlayerProgression.Stat s : PlayerProgression.Stat.values()) {
+                    p.setAllocated(s, players.getInt(base + "allocated." + s.name(), 0));
+                }
                 if (sp > 0) p.addSkillPoints(sp);
                 if (stp > 0) p.addStatPoints(stp);
                 for (int i = 0; i < ng; i++) p.incrementNgPlus();

@@ -422,7 +422,47 @@ public final class FloorDungeons implements Listener {
         if (!bossBarTickerRunning) {
             bossBarTickerRunning = true;
             org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::tickBossBars, 40L, 30L);
+            org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::tickLevelAdvisories, 100L, 20L);
         }
+    }
+
+    private final java.util.Map<java.util.UUID, Long> levelWarned = new java.util.HashMap<>();
+
+    /** Dungeon sites are open ground; warn under-levelled players before the mobs do. */
+    private void tickLevelAdvisories() {
+        long now = System.currentTimeMillis();
+        for (org.bukkit.entity.Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+            int idx = siteNear(player.getLocation(), 26);
+            if (idx < 0) continue;
+            int lvl = com.aincrad.paper.progression.ProgressionManager.getInstance()
+                    .getProgression(player.getUniqueId()).getLevel();
+            if (lvl >= REC_LVL[idx] - 2) continue;
+            Long last = levelWarned.get(player.getUniqueId());
+            if (last != null && now - last < 45_000L) continue;
+            levelWarned.put(player.getUniqueId(), now);
+            player.sendMessage("§c⚠ §f" + NAMES[idx] + " §7is recommended for §eLv "
+                    + REC_LVL[idx] + "§7 — you are §cLv " + lvl + "§7.");
+            player.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+                    .legacyAmpersand().deserialize("§c" + NAMES[idx]
+                            + " §8• §7recommended §eLv " + REC_LVL[idx]));
+            player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_BEACON_ACTIVATE, 0.7f, 0.55f);
+        }
+    }
+
+    private int siteNear(org.bukkit.Location loc, double radius) {
+        if (loc.getWorld() == null) return -1;
+        int best = -1;
+        double bestD = radius;
+        for (int i = 0; i < POINTS.size(); i++) {
+            Point p = POINTS.get(i);
+            if (!("world_aincrad_floor_" + p.floor()).equals(loc.getWorld().getName())) continue;
+            double d = Math.hypot(loc.getX() - p.x(), loc.getZ() - p.z());
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return best;
     }
 
     private boolean bossBarTickerRunning = false;
