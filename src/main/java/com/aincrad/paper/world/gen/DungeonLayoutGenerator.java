@@ -1,6 +1,7 @@
 package com.aincrad.paper.world.gen;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,15 +42,15 @@ public final class DungeonLayoutGenerator {
 
     public static final List<Template> DEFAULT_POOL = List.of(
             new Template("entrance",   RoomType.ENTRANCE,  3, 2, List.of(new Door(2, 1)), 10),
-            new Template("straight",   RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(2, 0)), 30),
-            new Template("straight_l", RoomType.PASSING,   2, 3, List.of(new Door(0, 0), new Door(2, 0)), 18),
-            new Template("corner",     RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(1, 0)), 22),
-            new Template("tee",        RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(1, 0), new Door(2, 0)), 14),
-            new Template("cross",      RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(1, 0), new Door(2, 0), new Door(3, 0)), 8),
-            new Template("hall_s",     RoomType.MONSTER,   3, 3, List.of(new Door(0, 0), new Door(2, 1)), 20),
-            new Template("hall_b",     RoomType.MONSTER,   4, 3, List.of(new Door(0, 1), new Door(2, 1), new Door(3, 0)), 12),
-            new Template("mini_boss",  RoomType.MINI_BOSS, 4, 4, List.of(new Door(0, 1), new Door(2, 1)), 10),
-            new Template("loot",       RoomType.LOOT,      2, 2, List.of(new Door(1, 0)), 12),
+            new Template("straight",   RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(2, 0)), 22),
+            new Template("straight_l", RoomType.PASSING,   2, 3, List.of(new Door(0, 0), new Door(2, 0)), 14),
+            new Template("corner",     RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(1, 0)), 16),
+            new Template("tee",        RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(1, 0), new Door(2, 0)), 12),
+            new Template("cross",      RoomType.PASSING,   2, 2, List.of(new Door(0, 0), new Door(1, 0), new Door(2, 0), new Door(3, 0)), 6),
+            new Template("hall_s",     RoomType.MONSTER,   3, 3, List.of(new Door(0, 0), new Door(2, 1)), 26),
+            new Template("hall_b",     RoomType.MONSTER,   4, 3, List.of(new Door(0, 1), new Door(2, 1), new Door(3, 0)), 18),
+            new Template("mini_boss",  RoomType.MINI_BOSS, 4, 4, List.of(new Door(0, 1), new Door(2, 1)), 14),
+            new Template("loot",       RoomType.LOOT,      2, 2, List.of(new Door(1, 0), new Door(3, 0)), 16),
             new Template("stairs",     RoomType.STAIRS,    2, 2, List.of(new Door(0, 0)), 10),
             new Template("boss",       RoomType.BOSS,      4, 4, List.of(new Door(0, 1)), 10));
 
@@ -121,11 +122,64 @@ public final class DungeonLayoutGenerator {
 
         if (placed < middleCount) return null;
 
+        // Loot and mini-boss rooms have few doors and, for the mini-boss, a big footprint,
+        // so random placement almost never landed one: in practice every dungeon was pure
+        // corridor plus the odd monster hall. Grow the interesting rooms off a real door.
+        attachRoom(pick(pool, RoomType.LOOT), out, occ, gw, gh, rnd);
+        if (bossLevel) attachRoom(pick(pool, RoomType.MINI_BOSS), out, occ, gw, gh, rnd);
+        for (int halls = monsterRooms(out); halls < 2; halls++) {
+            if (!attachRoom(pick(pool, RoomType.MONSTER), out, occ, gw, gh, rnd)) break;
+        }
+
         recomputeConns(out);
         if (reachableFromEntrance(out) != out.rooms.size()) return null;
         if (entranceLevel && out.conns.stream().noneMatch(c -> c.a() == 0 || c.b() == 0))
             return null;
         return out;
+    }
+
+    /**
+     * Seat one template so that one of its doors meets an already-placed room's door.
+     * Returns false only when the whole grid is full.
+     */
+    private static boolean attachRoom(Template t, Layout out, Map<Long, Integer> occ,
+                                      int gw, int gh, Random rnd) {
+        List<int[]> hosts = new ArrayList<>();
+        for (int i = 0; i < out.rooms.size(); i++)
+            for (int d = 0; d < out.rooms.get(i).doors().size(); d++)
+                hosts.add(new int[] { i, d });
+        Collections.shuffle(hosts, rnd);
+        for (int[] h : hosts) {
+            Placed host = out.rooms.get(h[0]);
+            int[] outer = doorCells(host, host.doors().get(h[1]), true);
+            for (int rot : shuffledRots(rnd)) {
+                List<Door> doors = rotateDoors(t.doors(), t.w, t.h, rot);
+                for (Door mine : doors) {
+                    int[] inner = doorCells(new Placed(t, 0, 0, rot, doors), mine, false);
+                    Placed c = new Placed(t, outer[0] - inner[0], outer[1] - inner[1], rot, doors);
+                    int[] check = doorCells(c, mine, false);
+                    if (check[0] != outer[0] || check[1] != outer[1]
+                            || check[2] != outer[2] || check[3] != outer[3]) continue;
+                    if (!canPlace(c, gw, gh, occ)) continue;
+                    out.rooms.add(c);
+                    mark(c, occ, out.rooms.size() - 1);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int monsterRooms(Layout out) {
+        int n = 0;
+        for (Placed p : out.rooms) if (p.t.type() == RoomType.MONSTER) n++;
+        return n;
+    }
+
+    private static List<Integer> shuffledRots(Random rnd) {
+        List<Integer> rots = new ArrayList<>(List.of(0, 1, 2, 3));
+        Collections.shuffle(rots, rnd);
+        return rots;
     }
 
     /** Pinned last-room placement; relocates until it touches the cluster. */

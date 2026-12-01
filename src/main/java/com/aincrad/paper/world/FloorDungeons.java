@@ -275,6 +275,8 @@ public final class FloorDungeons implements Listener {
         Point pt = POINTS.get(idx);
         if (mobs != null) mobs.purgeDungeonMobsNear(w, pt.x(), pt.z(), 260);
         stockSite(w, idx);
+        int refilled = refreshChests(w, idx, false);
+        plugin.getLogger().info("Restocked " + NAMES[idx] + ", " + refilled + " chests re-looted");
     }
 
     private boolean stockSite(org.bukkit.World w, int idx) {
@@ -426,12 +428,29 @@ public final class FloorDungeons implements Listener {
         }
     }
 
+    private final java.util.Map<Integer, Long> chestRefreshAt = new java.util.HashMap<>();
+
+    /**
+     * Re-loot a site's chests when someone actually shows up and the loot is stale. Doing it
+     * on arrival instead of on a global timer means the chunks are being loaded anyway.
+     */
+    private void maybeRefreshChests(World w, int idx) {
+        if (idx < 0) return;
+        long now = System.currentTimeMillis();
+        Long last = chestRefreshAt.get(idx);
+        if (last != null && now - last < 15 * 60_000L) return;
+        chestRefreshAt.put(idx, now);
+        int n = refreshChests(w, idx, true);
+        if (n > 0) plugin.getLogger().info("Re-looted " + n + " chests at " + NAMES[idx]);
+    }
+
     private final java.util.Map<java.util.UUID, Long> levelWarned = new java.util.HashMap<>();
 
     /** Dungeon sites are open ground; warn under-levelled players before the mobs do. */
     private void tickLevelAdvisories() {
         long now = System.currentTimeMillis();
         for (org.bukkit.entity.Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+            maybeRefreshChests(player.getWorld(), siteNear(player.getLocation(), 90));
             int idx = siteNear(player.getLocation(), 26);
             if (idx < 0) continue;
             int lvl = com.aincrad.paper.progression.ProgressionManager.getInstance()
@@ -512,15 +531,23 @@ public final class FloorDungeons implements Listener {
 
     private final java.util.Set<Point> built = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /**
+     * Layout seed for one site/level. The anchor replay and the build MUST both use this,
+     * otherwise the recorded boss anchor drifts to another room. Per-site and per-level so
+     * the five dungeons are no longer the same maze three times over.
+     */
+    private static long layoutSeed(int idx, int level) {
+        return 7919L * (idx + 1) + 13 + 1_047_290L * level;
+    }
+
     /** Recompute the boss-room anchor from the shared layout seed. */
     private void computeBossAnchor(World w, Point p, int idx) {
-        long seed = 7919L * (idx + 1) + 13;
         List<Layout> layouts = new ArrayList<>();
         int anchorX = ENTRANCE_X + 3, anchorY = GRID - 4;
         for (int lvl = 0; lvl < LEVELS; lvl++) {
             boolean finalLevel = lvl == LEVELS - 1;
             Layout layout = DungeonLayoutGenerator.generate(
-                    seed, GRID, GRID, DungeonLayoutGenerator.DEFAULT_POOL,
+                    layoutSeed(idx, lvl), GRID, GRID, DungeonLayoutGenerator.DEFAULT_POOL,
                     lvl == 0, finalLevel, ENTRANCE_X, anchorX, anchorY, 8);
             layouts.add(layout);
             Placed fin = layout.find(finalLevel ? RoomType.BOSS : RoomType.STAIRS);
@@ -697,14 +724,13 @@ public final class FloorDungeons implements Listener {
 
         if (mobs != null) mobs.purgeDungeonMobsNear(w, cx, cz, 260);
         Palette pal = PALETTES[idx];
-        long seed = 7919L * (idx + 1) + 13;   // same seed -> aligned layouts
 
         List<Layout> layouts = new ArrayList<>();
         int anchorX = ENTRANCE_X + 3, anchorY = GRID - 4;
         for (int lvl = 0; lvl < LEVELS; lvl++) {
             boolean finalLevel = lvl == LEVELS - 1;
             Layout layout = DungeonLayoutGenerator.generate(
-                    seed, GRID, GRID, DungeonLayoutGenerator.DEFAULT_POOL,
+                    layoutSeed(idx, lvl), GRID, GRID, DungeonLayoutGenerator.DEFAULT_POOL,
                     lvl == 0, finalLevel, ENTRANCE_X, anchorX, anchorY, 8);
             layouts.add(layout);
             Placed fin = layout.find(finalLevel ? RoomType.BOSS : RoomType.STAIRS);
@@ -735,6 +761,9 @@ public final class FloorDungeons implements Listener {
         }
 
         int base = 128;
+        w.getPersistentDataContainer().remove(
+                new org.bukkit.NamespacedKey(plugin, "dungeon_chests_v1_" + idx));
+        recordingSite = idx;
         for (int dx = -7; dx <= 7; dx++)
             for (int dz = -7; dz <= 7; dz++)
                 base = Math.min(base, w.getHighestBlockYAt(ex + dx, ez + dz));
@@ -775,6 +804,7 @@ public final class FloorDungeons implements Listener {
         w.getPersistentDataContainer().set(
                 new org.bukkit.NamespacedKey(plugin, "dungeon_built5_" + idx),
                 org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+        recordingSite = -1;
     }
 
     private void buildLevel(World w, Layout layout, int gx, int gz, int fy,
@@ -969,17 +999,17 @@ public final class FloorDungeons implements Listener {
                 }
                 set(w, mx, fy - 1, mz, Material.GOLD_BLOCK);
                 set(w, mx, top, mz, pal.glow);
-                chest(w, x0 + 2, fy + 1, z0 + 2, loot(palIdx(pal), x0 + z1, true));
+                chest(w, x0 + 2, fy + 1, z0 + 2, palIdx(pal), x0 + z1, true);
             }
             case LOOT -> {
                 for (int x = mx - 1; x <= mx + 1; x++)
                     for (int z = mz - 1; z <= mz + 1; z++)
                         set(w, x, fy, z, pal.accent);
                 set(w, mx, fy + 2, mz, pal.glow);
-                chest(w, x0 + 2, fy + 1, z0 + 2, loot(palIdx(pal), x0 + z0, true));
-                chest(w, x1 - 2, fy + 1, z0 + 2, loot(palIdx(pal), x0 - z0, false));
-                chest(w, x0 + 2, fy + 1, z1 - 2, loot(palIdx(pal), x0 * z0, false));
-                chest(w, x1 - 2, fy + 1, z1 - 2, loot(palIdx(pal), x0 + z1, true));
+                chest(w, x0 + 2, fy + 1, z0 + 2, palIdx(pal), x0 + z0, true);
+                chest(w, x1 - 2, fy + 1, z0 + 2, palIdx(pal), x0 - z0, false);
+                chest(w, x0 + 2, fy + 1, z1 - 2, palIdx(pal), x0 * z0, false);
+                chest(w, x1 - 2, fy + 1, z1 - 2, palIdx(pal), x0 + z1, true);
                 set(w, mx, fy + 1, mz, Material.ENCHANTING_TABLE);
                 for (int dx = -1; dx <= 1; dx += 2)
                     for (int dz = -1; dz <= 1; dz += 2)
@@ -1012,7 +1042,7 @@ public final class FloorDungeons implements Listener {
                     set(w, mx, y, mz - 1, Material.IRON_BARS);
                     set(w, mx, y, mz + 1, Material.IRON_BARS);
                 }
-                chest(w, x0 + 3, fy + 1, z0 + 3, loot(palIdx(pal), mx + mz, true));
+                chest(w, x0 + 3, fy + 1, z0 + 3, palIdx(pal), mx + mz, true);
             }
         }
     }
@@ -1227,13 +1257,70 @@ public final class FloorDungeons implements Listener {
 
     private void chest(World w, int x, int y, int z, ItemStack[] items) {
         set(w, x, y, z, Material.CHEST);
-        var state = w.getBlockAt(x, y, z).getState();
-        if (state instanceof Container container) {
-            var inv = container.getInventory();
-            for (int i = 0; i < items.length && i < inv.getSize(); i++)
-                inv.setItem(i, items[i]);
-            container.update(true, false);
+        fillChest(w, x, y, z, items, false);
+    }
+
+    /** Chest with a recorded loot spec so the dungeon can refill it later. */
+    private void chest(World w, int x, int y, int z, int pal, int salt, boolean weapon) {
+        chest(w, x, y, z, loot(pal, salt, weapon));
+        if (recordingSite >= 0) recordChest(w, recordingSite, x, y, z, pal, salt, weapon);
+    }
+
+    /** Site whose chests are being recorded, or -1 outside a build pass. */
+    private int recordingSite = -1;
+
+    private void recordChest(World w, int idx, int x, int y, int z, int pal, int salt, boolean weapon) {
+        var key = new org.bukkit.NamespacedKey(plugin, "dungeon_chests_v1_" + idx);
+        var type = org.bukkit.persistence.PersistentDataType.STRING;
+        String spec = x + "," + y + "," + z + "," + pal + "," + salt + "," + (weapon ? 1 : 0);
+        String cur = w.getPersistentDataContainer().get(key, type);
+        w.getPersistentDataContainer().set(key, type,
+                (cur == null || cur.isEmpty()) ? spec : cur + ";" + spec);
+    }
+
+    /**
+     * Re-loot every recorded chest of a site. Default fills only empty slots, so anything a
+     * player stored in a dungeon chest is never destroyed.
+     */
+    public int refreshChests(World w, int idx, boolean onlyEmpty) {
+        var key = new org.bukkit.NamespacedKey(plugin, "dungeon_chests_v1_" + idx);
+        String data = w.getPersistentDataContainer().get(key,
+                org.bukkit.persistence.PersistentDataType.STRING);
+        if (data == null || data.isEmpty()) return 0;
+        int n = 0, recorded = 0;
+        for (String entry : data.split(";")) {
+            String[] f = entry.split(",");
+            if (f.length < 6) continue;
+            recorded++;
+            try {
+                int x = Integer.parseInt(f[0]), y = Integer.parseInt(f[1]), z = Integer.parseInt(f[2]);
+                int pal = Integer.parseInt(f[3]), salt = Integer.parseInt(f[4]);
+                boolean weapon = "1".equals(f[5]);
+                w.loadChunk(x >> 4, z >> 4, false);
+                if (w.getBlockAt(x, y, z).getType() != Material.CHEST) continue;
+                fillChest(w, x, y, z, loot(pal, salt, weapon), onlyEmpty);
+                n++;
+            } catch (NumberFormatException e) {
+                // a corrupt entry only skips itself
+            }
         }
+        if (recorded != n) plugin.getLogger().info("Chest refresh " + NAMES[idx]
+                + ": " + n + " of " + recorded + " recorded chests reachable");
+        return n;
+    }
+
+    private void fillChest(World w, int x, int y, int z, ItemStack[] items, boolean onlyEmpty) {
+        var state = w.getBlockAt(x, y, z).getState();
+        if (!(state instanceof Container container)) return;
+        var inv = container.getInventory();
+        boolean changed = false;
+        for (int i = 0; i < items.length && i < inv.getSize(); i++) {
+            var held = inv.getItem(i);
+            if (onlyEmpty && held != null && held.getType() != Material.AIR) continue;
+            inv.setItem(i, items[i]);
+            changed = true;
+        }
+        if (changed) container.update(true, false);
     }
 
     private void set(World w, int x, int y, int z, Material m) {
