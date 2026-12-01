@@ -57,6 +57,54 @@ public final class GuildManager {
 
     // ── Membership ────────────────────────────────────────────────────
 
+    private final Map<String, Map<UUID, Long>> pendingInvites = new ConcurrentHashMap<>();
+    private static final long INVITE_TTL_MS = 120_000L;
+
+    /** Offer guild membership. The target still has to accept - an invite is not a join. */
+    public boolean sendInvite(String guildName, UUID targetUuid, UUID actorUuid) {
+        Guild guild = guildsByName.get(guildName);
+        if (guild == null) return false;
+        GuildRank actorRank = guild.getRank(actorUuid);
+        if (actorRank == null || !actorRank.has(GuildRank.Permission.INVITE)) return false;
+        if (guild.getRank(targetUuid) != null) return false;
+        pruneInvites();
+        pendingInvites.computeIfAbsent(guildName, k -> new ConcurrentHashMap<>())
+                .put(targetUuid, System.currentTimeMillis() + INVITE_TTL_MS);
+        return true;
+    }
+
+    public boolean acceptInvite(String guildName, UUID targetUuid) {
+        pruneInvites();
+        Map<UUID, Long> set = pendingInvites.get(guildName);
+        if (set == null || set.remove(targetUuid) == null) return false;
+        if (set.isEmpty()) pendingInvites.remove(guildName);
+        Guild guild = guildsByName.get(guildName);
+        return guild != null && guild.addMember(targetUuid);
+    }
+
+    public boolean declineInvite(String guildName, UUID targetUuid) {
+        Map<UUID, Long> set = pendingInvites.get(guildName);
+        if (set == null || set.remove(targetUuid) == null) return false;
+        if (set.isEmpty()) pendingInvites.remove(guildName);
+        return true;
+    }
+
+    /** Guilds that are waiting on this player's answer. */
+    public List<String> invitesFor(UUID targetUuid) {
+        pruneInvites();
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Map<UUID, Long>> e : pendingInvites.entrySet())
+            if (e.getValue().containsKey(targetUuid)) out.add(e.getKey());
+        return out;
+    }
+
+    private void pruneInvites() {
+        long now = System.currentTimeMillis();
+        for (Map<UUID, Long> set : pendingInvites.values())
+            set.entrySet().removeIf(e -> e.getValue() <= now);
+        pendingInvites.entrySet().removeIf(e -> e.getValue().isEmpty());
+    }
+
     public boolean invitePlayer(String guildName, UUID targetUuid, UUID actorUuid) {
         Guild guild = guildsByName.get(guildName);
         if (guild == null) return false;

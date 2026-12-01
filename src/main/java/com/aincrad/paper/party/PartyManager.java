@@ -56,6 +56,111 @@ public final class PartyManager {
 
     // ── Membership ────────────────────────────────────────────────────
 
+    private final Map<UUID, Map<UUID, Long>> pendingInvites = new ConcurrentHashMap<>();
+    private static final long INVITE_TTL_MS = 60_000L;
+
+    /** Offer a party to a player. They still have to accept - an invite is not a join. */
+    public boolean sendInvite(UUID partyId, UUID targetUuid) {
+        Party party = parties.get(partyId);
+        if (party == null) return false;
+        if (playerToParty.containsKey(targetUuid)) return false;
+        if (party.getMemberCount() >= Party.MAX_MEMBERS) return false;
+        pruneInvites();
+        pendingInvites.computeIfAbsent(partyId, k -> new ConcurrentHashMap<>())
+                .put(targetUuid, System.currentTimeMillis() + INVITE_TTL_MS);
+        return true;
+    }
+
+    public boolean hasInvite(UUID partyId, UUID targetUuid) {
+        Map<UUID, Long> set = pendingInvites.get(partyId);
+        Long until = set == null ? null : set.get(targetUuid);
+        return until != null && until > System.currentTimeMillis();
+    }
+
+    /**
+     * Accept an outstanding invite. {@code leaderName} may be null when the player holds
+     * exactly one invite; otherwise it selects between several.
+     */
+    public Party acceptInvite(UUID targetUuid, String name, int level, String leaderName) {
+        pruneInvites();
+        List<UUID> candidates = new ArrayList<>();
+        for (Map.Entry<UUID, Map<UUID, Long>> e : pendingInvites.entrySet()) {
+            if (!e.getValue().containsKey(targetUuid)) continue;
+            Party party = parties.get(e.getKey());
+            if (party == null) continue;
+            if (leaderName == null || leaderName.isEmpty()
+                    || leaderName.equalsIgnoreCase(leaderName(party))) {
+                candidates.add(e.getKey());
+            }
+        }
+        if (candidates.isEmpty()) return null;
+        if (candidates.size() > 1) return null;
+        UUID partyId = candidates.get(0);
+        if (!invitePlayer(partyId, targetUuid, name, level)) return null;
+        pendingInvites.get(partyId).remove(targetUuid);
+        return parties.get(partyId);
+    }
+
+    public boolean declineInvite(UUID targetUuid, String leaderName) {
+        boolean any = false;
+        for (Map.Entry<UUID, Map<UUID, Long>> e : pendingInvites.entrySet()) {
+            Party party = parties.get(e.getKey());
+            if (party == null) continue;
+            if (leaderName != null && !leaderName.isEmpty()
+                    && !leaderName.equalsIgnoreCase(leaderName(party))) continue;
+            if (e.getValue().remove(targetUuid) != null) any = true;
+        }
+        return any;
+    }
+
+    /** Who leads a party, for invite bookkeeping and messages. */
+    public String leaderName(Party party) {
+        for (PartyMember m : party.getMembers())
+            if (m.getPlayerId().equals(party.getLeaderId())) return m.getName();
+        return "?";
+    }
+
+    /** Find a party by leader name or the short id shown when it was created. */
+    public Party findByLeaderOrId(String key) {
+        if (key == null || key.isEmpty()) return null;
+        for (Party party : parties.values()) {
+            if (leaderName(party).equalsIgnoreCase(key)) return party;
+            if (party.getPartyId().toString().startsWith(key.toLowerCase(Locale.ROOT))) return party;
+        }
+        return null;
+    }
+
+    /** Parties anyone may walk into (not INVITE_ONLY). */
+    public List<Party> openParties() {
+        List<Party> out = new ArrayList<>();
+        for (Party party : parties.values()) {
+            if (party.getJoinMode() != Party.JoinMode.INVITE_ONLY
+                    && party.getMemberCount() < Party.MAX_MEMBERS) out.add(party);
+        }
+        return out;
+    }
+
+    /** Every party that has an outstanding invite for this player (never null). */
+    public List<Party> invitesFor(UUID targetUuid) {
+        pruneInvites();
+        List<Party> out = new ArrayList<>();
+        for (Map.Entry<UUID, Map<UUID, Long>> e : pendingInvites.entrySet()) {
+            if (e.getValue().containsKey(targetUuid)) {
+                Party party = parties.get(e.getKey());
+                if (party != null) out.add(party);
+            }
+        }
+        return out;
+    }
+
+    private void pruneInvites() {
+        long now = System.currentTimeMillis();
+        for (Map<UUID, Long> set : pendingInvites.values()) {
+            set.entrySet().removeIf(e -> e.getValue() <= now);
+        }
+        pendingInvites.entrySet().removeIf(e -> e.getValue().isEmpty());
+    }
+
     public boolean invitePlayer(UUID partyId, UUID targetUuid, String targetName, int targetLevel) {
         Party party = parties.get(partyId);
         if (party == null) return false;
