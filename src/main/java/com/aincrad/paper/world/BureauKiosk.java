@@ -27,8 +27,7 @@ public final class BureauKiosk {
 
     /** Removes the old floating plaza pillars and the retired lectern/bell click targets. */
     private static void scrubOld(World w) {
-        int[][] spots = {{20, -4}, {-20, -4}, {12, 27}, {-332, 0}, {-332, 2},
-                {-332, 4}, {-332, 6}, {-332, 8}};
+        int[][] spots = {{20, -4}, {-20, -4}, {12, 27}};
         for (int[] s : spots) {
             for (int y = G + 1; y <= G + 5; y++) {
                 org.bukkit.block.Block b = w.getBlockAt(s[0], y, s[1]);

@@ -38,7 +38,7 @@ public final class TreetopCleaner {
                         Material m = b.getType();
                         if (!PLANTS.contains(m)) continue;
                         boolean onLeaves = w.getBlockAt(x, y - 1, z).getType().toString().contains("LEAVES");
-                        if (onLeaves || m == Material.OAK_SAPLING) {
+                        if (onLeaves) {
                             b.setType(Material.AIR, false);
                             removed++;
                         }

@@ -419,8 +419,13 @@ public final class FloorDungeons implements Listener {
                 org.bukkit.boss.BarStyle.SOLID);
         bar.setVisible(false);
         bossTracked.add(new Object[]{id, bar});
-        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::tickBossBars, 40L, 30L);
+        if (!bossBarTickerRunning) {
+            bossBarTickerRunning = true;
+            org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, this::tickBossBars, 40L, 30L);
+        }
     }
+
+    private boolean bossBarTickerRunning = false;
 
     private void tickBossBars() {
         synchronized (bossTracked) {
