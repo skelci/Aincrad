@@ -109,17 +109,39 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             }
             return true;
         });
+        registerCommand("attributes", (sender, command, label, args) -> {
+            if (sender instanceof org.bukkit.entity.Player p) {
+                com.aincrad.paper.progression.AttributeGui.open(p);
+            } else {
+                sender.sendMessage("Player only");
+            }
+            return true;
+        });
+        registerCommand("drives", (sender, command, label, args) -> {
+            if (sender instanceof org.bukkit.entity.Player p) {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("give")) {
+                    skillService.giveDrives(p);
+                } else {
+                    com.aincrad.paper.skills.SkillDriveGui.open(p, skillService);
+                }
+            } else {
+                sender.sendMessage("Player only");
+            }
+            return true;
+        });
         registerCommand("commands", (sender, command, label, args) -> {
             sender.sendMessage("§6§l— Aincrad commands —");
             sender.sendMessage("§e/skills §7— skill menu (rank up, bind drives)");
+            sender.sendMessage("§e/drives §7— drive slot manager (what is on slots 1-9)");
             sender.sendMessage("§e/stats §7or §e/level §7— level, XP, points");
             sender.sendMessage("§e/playtime §7— total hours played on the server");
             sender.sendMessage("§e/shop §7— buy gear/food; §7shift-click own item inside to sell");
+            sender.sendMessage("§e/attributes §7— spend stat points on Strength/Vitality/Agility/Spirit");
             sender.sendMessage("§e/quests §7— quest book (accept / track / turn in)");
             sender.sendMessage("§7NPCs: §eMerchant §7(Market Hall), §eReceptionist §7(Guild Hall)");
             sender.sendMessage("§7Sidebar shows your active quest progress.");
             sender.sendMessage("§7Dungeons: surface huts with gold markers — ladder goes down.");
-            sender.sendMessage("§7Skills default keys: F6-F12, -, = (rebind in Controls > Aincrad).");
+            sender.sendMessage("§7Skill hotkeys: 9 slots, rebind each one in Controls > Aincrad.");
             return true;
         });
         org.bukkit.command.CommandExecutor stats = (sender, command, label, args) -> {
@@ -244,8 +266,11 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             return true;
         });
         com.aincrad.paper.skills.ShopGui.registerListener(this);
+        com.aincrad.paper.skills.SkillDriveGui.registerListener(this);
+        com.aincrad.paper.progression.AttributeGui.registerListener(this);
         new com.aincrad.paper.mobs.MobFrenzy(this);
         com.aincrad.paper.hud.StatsSync.start(this);
+        com.aincrad.paper.hud.SkillStateSync.start(this);
         com.aincrad.paper.world.TreetopCleaner.start(this);
         com.aincrad.paper.quest.QuestGui.register(this);
         getServer().getPluginManager().registerEvents(
@@ -256,12 +281,15 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         getServer().getMessenger().registerOutgoingPluginChannel(this, "aincrad:vfx");
         getServer().getMessenger().registerIncomingPluginChannel(this, "aincrad:skill_cast",
                 (channel, player, data) -> {
-                    if (data.length < 1) return;
+                    if (data == null || data.length < 1) return;
                     int slot = data[0];
-                    var def = skillService.boundSkill(player, slot);
+                    if (slot < 0 || slot >= com.aincrad.paper.skills.PaperSkillService.SLOT_COUNT) return;
+                    var service = skillService;
+                    if (service == null) return;
+                    var def = service.boundSkill(player, slot);
                     if (def == null) return;
                     getServer().getScheduler().runTask(this,
-                            () -> skillService.use(player, def.id()));
+                            () -> service.use(player, def.id()));
                 });
 
         economyPersistence = new com.aincrad.paper.economy.EconomyPersistence(this);

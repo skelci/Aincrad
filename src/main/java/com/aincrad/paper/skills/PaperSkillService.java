@@ -324,11 +324,13 @@ public class PaperSkillService {
         if (slot < 0 || slot >= SLOT_COUNT) return;
         if (skillId == null || skillId.isBlank()) {
             st.slots[slot] = null;
+            com.aincrad.paper.hud.SkillStateSync.send(player);
             return;
         }
         SkillDef def = SKILLS.get(skillId);
         if (def == null || !meetsReqs(player, def)) {
             player.sendMessage("§cThat skill is not unlocked yet.");
+            com.aincrad.paper.hud.SkillStateSync.send(player);
             return;
         }
         for (int i = 0; i < SLOT_COUNT; i++) {
@@ -336,12 +338,24 @@ public class PaperSkillService {
         }
         st.slots[slot] = skillId;
         player.sendMessage("§aBound §f" + def.name() + " §ato drive slot §e" + (slot + 1) + "§a.");
+        com.aincrad.paper.hud.SkillStateSync.send(player);
     }
 
     public SkillDef boundSkill(Player player, int slot) {
         if (slot < 0 || slot >= SLOT_COUNT) return null;
         String id = state(player).slots[slot];
         return id == null ? null : SKILLS.get(id);
+    }
+
+    public static long cooldownRemainingMs(Player player, SkillDef def) {
+        Map<String, Long> cds = COOLDOWNS.get(player.getUniqueId());
+        if (cds == null) return 0L;
+        Long readyAt = cds.get(def.id());
+        return readyAt == null ? 0L : Math.max(0L, readyAt - System.currentTimeMillis());
+    }
+
+    public long cooldownTotalMs(Player player, SkillDef def) {
+        return rankCooldownSec(def, state(player).rank(def.id())) * 1000L;
     }
 
     public ItemStack driveItem(Player player, int slot) {
@@ -406,6 +420,7 @@ public class PaperSkillService {
         Long readyAt = cds.get(def.id());
         if (readyAt != null && readyAt > System.currentTimeMillis()) {
             action(player, "§cOn cooldown: " + (readyAt - System.currentTimeMillis()) / 1000 + "s");
+            com.aincrad.paper.hud.SkillStateSync.send(player);
             return;
         }
         double cost = manaCost(player, def);
@@ -424,6 +439,7 @@ public class PaperSkillService {
         player.swingMainHand();
         cds.put(def.id(), System.currentTimeMillis() + rankCooldownSec(def, rank) * 1000L);
         cast(player, def, rank);
+        com.aincrad.paper.hud.SkillStateSync.send(player);
     }
 
     private static void castSfx(Player player, SkillDef def) {

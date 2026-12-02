@@ -3,6 +3,7 @@ package com.aincrad;
 import com.aincrad.client.HudStats;
 
 import com.aincrad.client.MapKey;
+import com.aincrad.client.SkillSync;
 import com.aincrad.client.BossFx;
 import com.aincrad.hud.*;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,11 +18,13 @@ public class AincradClient implements ClientModInitializer {
         MapKey.register();
         BossFx.register();
         HudStats.register();
+        SkillSync.register();
         EntityRendererRegistry.register(EntityTypes.RAVAGER, com.aincrad.client.IlfangRenderer::new);
         HudOverlay.register();
         HudManager hudManager = HudManager.getInstance();
         hudManager.register(new PlayerStatusPanel());
         hudManager.register(new SkillCooldownBar());
+        hudManager.register(new SkillCooldownList());
         hudManager.register(new BossHealthBar());
         hudManager.register(new Minimap());
         AincradMod.LOGGER.info("Aincrad HUD initialized");

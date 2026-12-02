@@ -76,6 +76,9 @@ public class PlayerListener implements Listener {
                 && !wn.contains("floor_")) {
             sendToFloor1(player);
         }
+
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> com.aincrad.paper.hud.SkillStateSync.send(player), 40L);
     }
 
     private void migrateTeleportCrystals(org.bukkit.entity.Player player) {

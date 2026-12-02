@@ -7,6 +7,13 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
+import java.util.Locale;
+
+/**
+ * One KeyMapping per drive slot (key.aincrad.skill.1..9) so every slot can be rebound on its
+ * own in Controls > Aincrad. Keys are deliberately NOT de-duplicated: Minecraft lets the same
+ * physical key sit on several mappings, and one press then fires several slots.
+ */
 public final class SkillKeys {
 
     private static final int[] DEFAULTS = {
@@ -24,8 +31,18 @@ public final class SkillKeys {
         return DEFAULTS.length;
     }
 
+    /** Live binding of slot i (what the player actually set in Controls), not the default key. */
     public static String label(int i) {
-        return (i >= 0 && i < NAMES.length) ? NAMES[i] : "";
+        KeyMapping key = (i >= 0 && i < KEYS.length) ? KEYS[i] : null;
+        if (key == null) return "";
+        if (key.isUnbound()) return "-";
+        String saved = key.saveString();
+        if (saved == null || saved.isBlank()) return NAMES[i];
+        int dot = saved.lastIndexOf('.');
+        String shortName = (dot >= 0 ? saved.substring(dot + 1) : saved).toUpperCase(Locale.ROOT);
+        if (shortName.isEmpty() || shortName.startsWith("UNKN")) return NAMES[i];
+        if (shortName.length() > 4) shortName = shortName.substring(0, 4);
+        return shortName;
     }
 
     public static void register() {
@@ -40,7 +57,10 @@ public final class SkillKeys {
                     category));
         }
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.getConnection() == null) return;
+            if (client.player == null || client.getConnection() == null) {
+                SkillHudState.clear();
+                return;
+            }
             for (int i = 0; i < KEYS.length; i++) {
                 while (KEYS[i].consumeClick()) {
                     SkillCastPayload.send(i);

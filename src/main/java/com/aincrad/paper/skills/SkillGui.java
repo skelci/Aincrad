@@ -106,6 +106,9 @@ public final class SkillGui implements InventoryHolder {
                 List.of(LEGACY.deserialize("§7Puts your bound §bSkill Drives §7in your"),
                         LEGACY.deserialize("§7hotbar. Right-click a drive to §fcast"),
                         LEGACY.deserialize("§7the skill — your §fskill buttons§7."))));
+        inventory.setItem(25, icon(Material.CHEST, "§bDrive slot manager",
+                List.of(LEGACY.deserialize("§7See and change §fwhat each of the 9"),
+                        LEGACY.deserialize("§7hotkey slots casts §8(/drives)"))));
     }
 
     private void renderDetail() {
@@ -198,6 +201,12 @@ public final class SkillGui implements InventoryHolder {
                         gui.player.closeInventory();
                         gui.service.giveDrives(p);
                     });
+                    return;
+                }
+                if (raw == 25) {
+                    gui.live = false;
+                    gui.service.plugin().getServer().getScheduler().runTask(gui.service.plugin(),
+                            () -> SkillDriveGui.open(gui.player, gui.service));
                     return;
                 }
                 if (raw >= 0 && raw < 18) {
