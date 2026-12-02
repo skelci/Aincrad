@@ -21,12 +21,14 @@ public final class SkillStateSync {
     private static final int NAME_MAX = 32;
 
     private static AincradPaperPlugin plugin;
+    private static final boolean ENABLED = false;
 
     private SkillStateSync() {
     }
 
     public static void start(AincradPaperPlugin plugin) {
         SkillStateSync.plugin = plugin;
+        if (!ENABLED) return;
         try {
             plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         } catch (Throwable ignored) {
@@ -37,6 +39,7 @@ public final class SkillStateSync {
     }
 
     public static void send(Player player) {
+        if (!ENABLED) return;
         AincradPaperPlugin owner = plugin;
         if (owner == null) return;
         PaperSkillService service = owner.getSkillService();
