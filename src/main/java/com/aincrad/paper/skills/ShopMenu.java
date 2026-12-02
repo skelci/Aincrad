@@ -56,7 +56,10 @@ public final class ShopMenu implements InventoryHolder {
         long bal = EconomyManager.getInstance().getBalance(player.getUniqueId()).getAmount();
         inventory.setItem(BALANCE_SLOT, icon(new ItemStack(Material.SUNFLOWER),
                 Component.text("§eYour Col: §6" + Col.format(bal)),
-                List.of(Component.text("§7Click a category to browse items"))));
+                List.of(Component.text("§7Click a category to browse items"),
+                        Component.text("§7Click an item in your inventory to sell 1"),
+                        Component.text("§7Shift-click it to sell the whole stack"),
+                        Component.text("§7Sold by mistake? Buy it back at that price for 60s"))));
     }
 
     private static ItemStack icon(ItemStack base, Component name, List<Component> lore) {

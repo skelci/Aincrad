@@ -522,16 +522,6 @@ public final class TownCore {
         marketStall(w, -48, -11, false, 3);
         marketStall(w, -42, -11, false, 4);
         marketStall(w, -48, 11, false, 5);
-        box(w, -46, -3, -43, 0, G + 1, G + 1, Material.STONE_BRICKS);
-        for (int z = -3; z <= 0; z++) {
-            stair(w, -42, G + 2, z, BlockFace.EAST, Material.STONE_BRICK_STAIRS);
-            stair(w, -47, G + 2, z, BlockFace.WEST, Material.STONE_BRICK_STAIRS);
-        }
-        for (int x = -46; x <= -43; x++) stair(w, x, G + 2, 1, BlockFace.SOUTH, Material.STONE_BRICK_STAIRS);
-        set(w, -45, G + 2, -2, Material.GOLD_BLOCK);
-        set(w, -44, G + 2, -2, Material.GOLD_BLOCK);
-        box(w, -45, 0, -45, 0, G + 2, G + 4, Material.POLISHED_BLACKSTONE_WALL);
-        standingSign(w, -44, G + 3, -2, 4, "§1Market Hall", "§6Merchant", "§7Right-click");
         for (int x = -52; x <= -51; x++) {
             set(w, x, G + 1, 10, Material.BARREL);
             set(w, x, G + 1, 11, Material.CHEST);

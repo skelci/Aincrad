@@ -197,6 +197,15 @@ public final class ShopGui implements InventoryHolder {
     }
 
     private void sellStack(ItemStack stack, int want) {
+        doSell(player, stack, want);
+        render();
+    }
+
+    static void sell(Player target, ItemStack stack, int want) {
+        doSell(target, stack, want);
+    }
+
+    private static void doSell(Player player, ItemStack stack, int want) {
         ItemDefs.Def def = ItemDefs.resolve(stack);
         if (def == null) return;
         int count = Math.min(Math.max(1, want), stack.getAmount());
@@ -208,7 +217,6 @@ public final class ShopGui implements InventoryHolder {
         ShopBuyback.record(player, def.id(), unit, count);
         player.sendMessage("§aSold §f" + count + "x " + def.name() + " §afor §6" + Col.format(total) + " Col");
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 1.2f);
-        render();
     }
 
     private static final class G implements Listener {
@@ -217,7 +225,17 @@ public final class ShopGui implements InventoryHolder {
         public void onClick(InventoryClickEvent event) {
             if (event.getInventory().getHolder(false) instanceof ShopMenu menu) {
                 event.setCancelled(true);
-                if (event.getClickedInventory() != menu.getInventory() || event.getCurrentItem() == null) return;
+                if (event.getClickedInventory() != menu.getInventory()) {
+                    if (event.getWhoClicked() instanceof Player p && event.getCurrentItem() != null
+                            && ItemDefs.resolve(event.getCurrentItem()) != null) {
+                        int want = event.isShiftClick() ? event.getCurrentItem().getAmount() : 1;
+                        ItemStack cur = event.getCurrentItem();
+                        ShopGui.sell(p, cur, want);
+                        event.setCurrentItem(cur.getAmount() <= 0 ? null : cur);
+                    }
+                    return;
+                }
+                if (event.getCurrentItem() == null) return;
                 ShopGui.Category category = switch (event.getSlot()) {
                     case 10 -> ShopGui.Category.WEAPONS;
                     case 12 -> ShopGui.Category.ARMOUR;
