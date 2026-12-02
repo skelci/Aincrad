@@ -72,7 +72,16 @@ public class ItemMechanicListener implements Listener {
         if (weapon != null && weapon.damage() > 0
                 && weapon.levelReq() > com.aincrad.paper.progression.ProgressionManager.getInstance()
                         .getProgression(player.getUniqueId()).getLevel()) {
-            event.setDamage(1.0);
+            int need = weapon.levelReq();
+            int have = com.aincrad.paper.progression.ProgressionManager.getInstance()
+                    .getProgression(player.getUniqueId()).getLevel();
+            // Was a silent flat 1.0 damage: players read it as a broken sword. Now it
+            // scales with the level gap and says why.
+            double frac = Math.max(0.25, 1.0 - 0.15 * (need - have));
+            event.setDamage(weapon.damage() * frac);
+            player.sendActionBar("§c" + weapon.name() + " §7needs Lv " + need
+                    + " - you are Lv " + have + " §c(-" + Math.round((1 - frac) * 100) + "% damage)");
+            player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.5f);
             return;
         }
 
