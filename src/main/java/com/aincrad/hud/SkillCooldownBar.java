@@ -22,6 +22,9 @@ public class SkillCooldownBar extends HudElement {
         super(-(NUM_SLOTS * (SLOT_SIZE + SLOT_SPACING)) / 2, HOTBAR_CLEARANCE,
               NUM_SLOTS * (SLOT_SIZE + SLOT_SPACING), SLOT_SIZE + LABEL_HEIGHT);
         this.anchor = Anchor.BOTTOM_CENTER;
+        // SkillCooldownList (bottom right) is now the drive readout; this duplicate stays
+        // registered but off, so it can be toggled back without re-wiring anything.
+        this.visible = false;
     }
 
     @Override

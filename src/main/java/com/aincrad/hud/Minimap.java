@@ -49,6 +49,11 @@ public class Minimap extends HudElement {
         this.anchor = Anchor.TOP_RIGHT;
     }
 
+    /** Y below the minimap panel (TOP_RIGHT, margin 10) — other HUD must not overlap it. */
+    public static int reservedBottom() {
+        return 10 + MAP_SIZE + 30;
+    }
+
     @Override
     public void update() {
         Minecraft mc = Minecraft.getInstance();

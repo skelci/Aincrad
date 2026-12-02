@@ -15,6 +15,7 @@ public final class SkillHudState {
 
     private static final boolean[] BOUND = new boolean[SLOTS];
     private static final String[] NAMES = new String[SLOTS];
+    private static final String[] ICONS = new String[SLOTS];
     private static final long[] READY_AT = new long[SLOTS];
     private static final long[] TOTAL_MS = new long[SLOTS];
     private static volatile long lastUpdateMs = 0L;
@@ -24,20 +25,22 @@ public final class SkillHudState {
 
     public static void apply(SkillStatePayload payload) {
         long now = System.currentTimeMillis();
-        List<SkillStatePayload.Slot> slots = payload.slots();
+        List<SkillStatePayload.Slot> slots = payload == null ? List.of() : payload.slots();
         for (int i = 0; i < SLOTS; i++) {
-            SkillStatePayload.Slot s = i < slots.size() ? slots.get(i) : null;
+            SkillStatePayload.Slot s = (slots == null || i >= slots.size()) ? null : slots.get(i);
             if (s == null || !s.bound()) {
                 BOUND[i] = false;
                 NAMES[i] = "";
+                ICONS[i] = "";
                 READY_AT[i] = 0L;
                 TOTAL_MS[i] = 0L;
                 continue;
             }
             BOUND[i] = true;
             NAMES[i] = s.name() == null ? "" : s.name();
-            TOTAL_MS[i] = Math.max(1, s.totalMs());
-            READY_AT[i] = now + Math.max(0, s.remainingMs());
+            ICONS[i] = s.icon() == null ? "" : s.icon();
+            TOTAL_MS[i] = Math.max(0L, Math.min(SkillStatePayload.MAX_MS, s.totalMs()));
+            READY_AT[i] = now + Math.max(0L, Math.min(SkillStatePayload.MAX_MS, s.remainingMs()));
         }
         lastUpdateMs = now;
     }
@@ -47,13 +50,14 @@ public final class SkillHudState {
         for (int i = 0; i < SLOTS; i++) {
             BOUND[i] = false;
             NAMES[i] = "";
+            ICONS[i] = "";
             READY_AT[i] = 0L;
             TOTAL_MS[i] = 0L;
         }
     }
 
     public static boolean fresh() {
-        return System.currentTimeMillis() - lastUpdateMs < FRESH_MS;
+        return lastUpdateMs > 0L && System.currentTimeMillis() - lastUpdateMs < FRESH_MS;
     }
 
     public static boolean bound(int slot) {
@@ -62,6 +66,11 @@ public final class SkillHudState {
 
     public static String name(int slot) {
         return (slot >= 0 && slot < SLOTS && BOUND[slot]) ? NAMES[slot] : "";
+    }
+
+    /** Bukkit Material name of the bound ability's icon, "" when unknown. */
+    public static String icon(int slot) {
+        return (slot >= 0 && slot < SLOTS && BOUND[slot]) ? ICONS[slot] : "";
     }
 
     public static long remainingMs(int slot) {

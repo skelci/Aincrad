@@ -11,7 +11,12 @@ public final class SkillSync {
 
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().register(SkillStatePayload.TYPE, SkillStatePayload.CODEC);
-        ClientPlayNetworking.registerGlobalReceiver(SkillStatePayload.TYPE,
-                (payload, context) -> SkillHudState.apply(payload));
+        ClientPlayNetworking.registerGlobalReceiver(SkillStatePayload.TYPE, (payload, context) -> {
+            try {
+                SkillHudState.apply(payload);
+            } catch (Throwable ignored) {
+                // A bad payload may blank the drive list; it must never take the client down.
+            }
+        });
     }
 }

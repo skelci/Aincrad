@@ -1,37 +1,41 @@
 package com.aincrad.hud;
 
 import com.aincrad.client.SkillHudState;
+import com.aincrad.client.SkillIcons;
 import com.aincrad.client.SkillKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Locale;
 
 /**
- * Bottom-right drive readout: every bound ability, its key, and the cooldown the server
- * says is left. The centred SkillCooldownBar stays the button row; this is the text list.
+ * Bottom-right drive list: one compact row per bound ability — item icon, live key, name, and the
+ * cooldown the server says is left (recomputed from the server deadline every frame, never faked).
+ * No outlines or divider lines: rows are separated by a plain gap only.
  */
 public class SkillCooldownList extends HudElement {
-    private static final int LINE_HEIGHT = 12;
-    private static final int MAX_ROWS = SkillHudState.SLOTS;
-    private static final int WIDTH = 128;
-    private static final int MARGIN_RIGHT = 6;
-    private static final int MARGIN_BOTTOM = 16;
-    private static final double LERP_FACTOR = 0.2;
 
-    private final float[] displayedFractions = new float[MAX_ROWS];
+    private static final int ROW_H = 16;
+    private static final int ROW_GAP = 2;
+    private static final int ICON = 16;
+    private static final int WIDTH = 118;
+    private static final int MARGIN_RIGHT = 4;
+    private static final int MARGIN_BOTTOM = 4;
+    private static final int MAX_ROWS = SkillHudState.SLOTS;
+
+    private static final int PLATE = 0x99000000;
+    private static final int ICON_PLATE = 0xFF1E2A38;
+    private static final int COOLDOWN_BAR = 0x66FF5555;
 
     public SkillCooldownList() {
-        super(MARGIN_RIGHT, MARGIN_BOTTOM, WIDTH, MAX_ROWS * LINE_HEIGHT);
+        super(MARGIN_RIGHT, MARGIN_BOTTOM, WIDTH, MAX_ROWS * (ROW_H + ROW_GAP) - ROW_GAP);
         this.anchor = Anchor.BOTTOM_RIGHT;
     }
 
     @Override
     public void update() {
-        for (int i = 0; i < MAX_ROWS; i++) {
-            displayedFractions[i] = lerp(displayedFractions[i], SkillHudState.fraction(i), LERP_FACTOR);
-        }
     }
 
     @Override
@@ -40,46 +44,72 @@ public class SkillCooldownList extends HudElement {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         Font font = client.font;
+
         int screenW = client.getWindow().getGuiScaledWidth();
         int screenH = client.getWindow().getGuiScaledHeight();
         int right = screenW - MARGIN_RIGHT;
-        // The centred drive bar is 396px wide; on squeezed GUI scales its right edge would
-        // reach this list, so lift the list above it instead of colliding.
-        int clearance = screenW < 660 ? 150 : MARGIN_BOTTOM;
-        int bottom = screenH - clearance;
+        int x0 = right - WIDTH;
+        int bottom = screenH - MARGIN_BOTTOM;
+
+        // The minimap owns the top-right corner, so never grow the list into it.
+        int topLimit = Math.max(MARGIN_BOTTOM, Minimap.reservedBottom() + 2);
+        int maxRows = Math.max(1, (bottom - topLimit + ROW_GAP) / (ROW_H + ROW_GAP));
 
         int row = 0;
-        for (int i = 0; i < MAX_ROWS; i++) {
+        for (int i = 0; i < MAX_ROWS && row < maxRows; i++) {
             if (!SkillHudState.bound(i)) continue;
             long remaining = SkillHudState.remainingMs(i);
             boolean cooling = remaining > 0;
-            int top = bottom - (row + 1) * LINE_HEIGHT;
+            int rowBottom = bottom - row * (ROW_H + ROW_GAP);
+            int top = rowBottom - ROW_H;
 
+            extractor.fill(x0, top, x0 + WIDTH, rowBottom, PLATE);
+            drawIcon(extractor, font, i, x0 + 2, top);
+
+            int keyX = x0 + ICON + 6;
             String hotkey = SkillKeys.label(i);
-            String time = cooling ? String.format(Locale.ROOT, "%.1fs", remaining / 1000.0) : "ready";
-            int keyW = font.width(hotkey);
-            String name = fit(font, SkillHudState.name(i), WIDTH - keyW - font.width(time) - 12);
+            extractor.text(font, hotkey, keyX, top + 4,
+                    cooling ? HudPalette.TEXT_TERTIARY : HudPalette.TEXT_PRIMARY, true);
 
-            extractor.fill(right - WIDTH, top, right, top + LINE_HEIGHT, cooling ? 0xB3000000 : 0x80000000);
-            extractor.text(font, hotkey, right - WIDTH + 3, top + 2,
-                    cooling ? HudPalette.TEXT_PRIMARY : 0xFFAAAAAA, true);
-            extractor.text(font, name, right - WIDTH + 3 + keyW + 4, top + 2,
-                    cooling ? HudPalette.TEXT_SECONDARY : 0xFF888888);
-            extractor.text(font, time, right - font.width(time) - 3, top + 2,
+            String time = cooling ? format(remaining) : "ready";
+            int timeX = right - 3 - font.width(time);
+            int nameX = keyX + font.width(hotkey) + 5;
+            String name = fit(font, SkillHudState.name(i), timeX - 3 - nameX);
+            extractor.text(font, name, nameX, top + 4,
+                    cooling ? HudPalette.TEXT_SECONDARY : HudPalette.TEXT_PRIMARY, true);
+            extractor.text(font, time, timeX, top + 4,
                     cooling ? HudPalette.DEBUFF_GLOW : HudPalette.BUFF_GLOW, true);
 
             if (cooling) {
-                int barW = (int) ((WIDTH - 6) * Math.min(1f, displayedFractions[i]));
-                extractor.fill(right - WIDTH + 3, top + LINE_HEIGHT - 2,
-                        right - WIDTH + 3 + barW, top + LINE_HEIGHT, 0xCC00FF88);
+                float frac = SkillHudState.fraction(i);
+                int barW = (int) ((WIDTH - 4) * Math.min(1f, Math.max(0f, frac)));
+                extractor.fill(x0 + 2, rowBottom - 2, x0 + 2 + barW, rowBottom, COOLDOWN_BAR);
             }
             row++;
         }
     }
 
+    /** Real item icon when the server's Material name resolves, otherwise a letter plate. */
+    private static void drawIcon(GuiGraphicsExtractor extractor, Font font, int slot, int x, int top) {
+        ItemStack icon = SkillIcons.resolve(SkillHudState.icon(slot));
+        if (icon.isEmpty()) {
+            extractor.fill(x, top, x + ICON, top + ROW_H, ICON_PLATE);
+            String name = SkillHudState.name(slot);
+            String letter = name.isBlank() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
+            extractor.centeredText(font, letter, x + ICON / 2, top + 3, HudPalette.TEXT_PRIMARY);
+            return;
+        }
+        extractor.item(icon, x, top);
+    }
+
+    private static String format(long remainingMs) {
+        double secs = remainingMs / 1000.0;
+        return secs >= 10.0 ? String.format(Locale.ROOT, "%.0fs", secs)
+                : String.format(Locale.ROOT, "%.1fs", secs);
+    }
+
     private static String fit(Font font, String text, int maxWidth) {
-        if (text == null || text.isEmpty()) return "";
-        if (maxWidth <= 0) return "";
+        if (text == null || text.isEmpty() || maxWidth <= 0) return "";
         if (font.width(text) <= maxWidth) return text;
         for (int n = text.length() - 1; n > 0; n--) {
             String cut = text.substring(0, n) + "..";
@@ -87,6 +117,4 @@ public class SkillCooldownList extends HudElement {
         }
         return "..";
     }
-
-    private static float lerp(float from, float to, double factor) { return (float)(from + (to - from) * factor); }
 }

@@ -3,25 +3,31 @@ package com.aincrad.paper.hud;
 import com.aincrad.paper.AincradPaperPlugin;
 import com.aincrad.paper.skills.PaperSkillService;
 import com.aincrad.paper.skills.PaperSkillService.SkillDef;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Pushes aincrad:skill_state (drive slot -> ability, remaining and total cooldown) so the
- * client bar cannot lie. Body layout must stay in step with com.aincrad.network.SkillStatePayload:
- *   byte slotCount, then per slot: byte bound, byte nameLen, nameLen ASCII bytes,
- *   int remainingMs, int totalMs.
+ * Pushes aincrad:skill_state (drive slot -> ability, icon, remaining and total cooldown) so the
+ * client bar cannot lie. The body is ONE UTF-8 string, mirroring com.aincrad.network.SkillStatePayload:
+ *
+ *   slot0;slot1;...;slot8
+ *   slot = ""  (unbound)  |  name "|" icon "|" remainingMs "|" totalMs
+ *
+ * Delimiters and control chars are stripped from every field, so the client's split can never
+ * land on a wrong offset, and no length prefixes have to agree between the two sides.
  */
 public final class SkillStateSync {
 
     public static final String CHANNEL = "aincrad:skill_state";
-    private static final int NAME_MAX = 32;
+    private static final char SLOT_SEP = ';';
+    private static final char FIELD_SEP = '|';
+    private static final int FIELD_MAX = 32;
+    private static final long MAX_MS = 86_400_000L;
 
     private static AincradPaperPlugin plugin;
-    private static final boolean ENABLED = false;
+    private static final boolean ENABLED = true;
 
     private SkillStateSync() {
     }
@@ -45,41 +51,65 @@ public final class SkillStateSync {
         PaperSkillService service = owner.getSkillService();
         if (service == null) return;
         try {
-            ByteArrayOutputStream bs = new ByteArrayOutputStream();
-            DataOutputStream d = new DataOutputStream(bs);
-            d.writeByte(PaperSkillService.SLOT_COUNT);
-            for (int slot = 0; slot < PaperSkillService.SLOT_COUNT; slot++) {
-                SkillDef def = service.boundSkill(player, slot);
-                if (def == null) {
-                    d.writeByte(0);
-                    d.writeByte(0);
-                    d.writeInt(0);
-                    d.writeInt(0);
-                    continue;
-                }
-                byte[] name = ascii(def.name());
-                d.writeByte(1);
-                d.writeByte(name.length);
-                d.write(name);
-                d.writeInt((int) Math.min(Integer.MAX_VALUE,
-                        PaperSkillService.cooldownRemainingMs(player, def)));
-                d.writeInt((int) Math.min(Integer.MAX_VALUE,
-                        service.cooldownTotalMs(player, def)));
-            }
-            d.flush();
             if (!player.getListeningPluginChannels().contains(CHANNEL)) return;
-            player.sendPluginMessage(owner, CHANNEL, bs.toByteArray());
+            player.sendPluginMessage(owner, CHANNEL,
+                    body(player, service).getBytes(StandardCharsets.UTF_8));
         } catch (Throwable ignored) {
         }
     }
 
-    private static byte[] ascii(String raw) {
-        String s = raw == null ? "" : raw;
-        StringBuilder sb = new StringBuilder(Math.min(s.length(), NAME_MAX));
-        for (int i = 0; i < s.length() && sb.length() < NAME_MAX; i++) {
-            char c = s.charAt(i);
-            sb.append(c < 32 || c > 126 ? '?' : c);
+    static String body(Player player, PaperSkillService service) {
+        StringBuilder sb = new StringBuilder(PaperSkillService.SLOT_COUNT * 24);
+        for (int slot = 0; slot < PaperSkillService.SLOT_COUNT; slot++) {
+            if (slot > 0) sb.append(SLOT_SEP);
+            SkillDef def;
+            try {
+                def = service.boundSkill(player, slot);
+            } catch (Throwable ignored) {
+                continue;
+            }
+            if (def == null) continue;
+            sb.append(field(def.name())).append(FIELD_SEP)
+                    .append(field(iconName(def))).append(FIELD_SEP)
+                    .append(millis(safeRemaining(player, def))).append(FIELD_SEP)
+                    .append(millis(safeTotal(player, service, def)));
         }
-        return sb.toString().getBytes(StandardCharsets.US_ASCII);
+        return sb.toString();
+    }
+
+    private static String iconName(SkillDef def) {
+        Material icon = def.icon();
+        return icon == null ? "" : icon.name();
+    }
+
+    private static long safeRemaining(Player player, SkillDef def) {
+        try {
+            return PaperSkillService.cooldownRemainingMs(player, def);
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
+    private static long safeTotal(Player player, PaperSkillService service, SkillDef def) {
+        try {
+            return service.cooldownTotalMs(player, def);
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
+    private static long millis(long raw) {
+        return Math.max(0L, Math.min(MAX_MS, raw));
+    }
+
+    /** A field can never contain ';' or '|', control characters, or more than FIELD_MAX chars. */
+    private static String field(String raw) {
+        if (raw == null) return "";
+        StringBuilder sb = new StringBuilder(Math.min(raw.length(), FIELD_MAX));
+        for (int i = 0; i < raw.length() && sb.length() < FIELD_MAX; i++) {
+            char c = raw.charAt(i);
+            sb.append(c == SLOT_SEP || c == FIELD_SEP || c < 0x20 || c == 0x7F ? ' ' : c);
+        }
+        return sb.toString().trim();
     }
 }
