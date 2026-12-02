@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [],
   "mixins": [
-    "com.aincrad.mixin.HudHealthMixin"
+    "HudHealthMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }
