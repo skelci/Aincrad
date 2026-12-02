@@ -119,12 +119,23 @@ public final class TownHousing {
         parkP2(w);
         parkP3(w);
         refreshPanes(w);
+        for (Object[] d : DOORS) doorWood(w, (int) d[0], (int) d[1], (BlockFace) d[2], (Material) d[3]);
+        for (Object[] k : KITS)
+            kit(w, (int) k[0], (int) k[1], (int) k[2], (int) k[3], (boolean) k[4],
+                    (BlockFace) k[5], (int) k[6], (int) k[7], (int) k[8]);
+        DOORS.clear();
+        KITS.clear();
         Bukkit.getLogger().info("[Aincrad] Housing: " + doorsPlaced + " doors, "
-                + kitsPlaced + " furnished units");
+                + kitsPlaced + " furnished units (applied last)");
     }
 
     private static int doorsPlaced = 0;
     private static int kitsPlaced = 0;
+    // Doors and furniture are queued and applied after every generator has run. Placed
+    // inline they were re-filled by later facade passes: probes found stone_bricks in the
+    // door cell of a unit whose door was counted as placed.
+    private static final java.util.List<Object[]> DOORS = new java.util.ArrayList<>();
+    private static final java.util.List<Object[]> KITS = new java.util.ArrayList<>();
 
     private static void row(World w, int a1, int a2, int pf, BlockFace face, int depth,
                             int sb, int[][] alley, int showCount) {
@@ -238,10 +249,10 @@ public final class TownHousing {
             case 1 -> Material.DARK_OAK_DOOR;
             default -> Material.SPRUCE_DOOR;
         };
-        doorWood(w, dc[0], dc[1], face, doorMat);
+        DOORS.add(new Object[]{dc[0], dc[1], face, doorMat});
         doorsPlaced++;
         if (!showcase) {
-            kit(w, a1, a2, pf, pin, runX, face, depth, h, sd);
+            KITS.add(new Object[]{a1, a2, pf, pin, runX, face, depth, h, sd});
             kitsPlaced++;
         }
         int pxA = -1;
