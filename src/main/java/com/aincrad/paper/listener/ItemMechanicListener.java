@@ -63,6 +63,8 @@ public class ItemMechanicListener implements Listener {
         return s[0] == 2 ? Math.max(0.2, 1.0 - s[1]) : 1.0;
     }
 
+    private static final java.util.Map<java.util.UUID, Long> LAST_GATE_MSG = new java.util.HashMap<>();
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerAttack(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player player)) return;
@@ -79,8 +81,14 @@ public class ItemMechanicListener implements Listener {
             // scales with the level gap and says why.
             double frac = Math.max(0.25, 1.0 - 0.15 * (need - have));
             event.setDamage(weapon.damage() * frac);
-            player.sendActionBar("§c" + weapon.name() + " §7needs Lv " + need
-                    + " - you are Lv " + have + " §c(-" + Math.round((1 - frac) * 100) + "% damage)");
+            long nowMs = System.currentTimeMillis();
+            Long lastGate = LAST_GATE_MSG.get(player.getUniqueId());
+            if (lastGate == null || nowMs - lastGate > 4000) {
+                LAST_GATE_MSG.put(player.getUniqueId(), nowMs);
+                player.sendMessage("§c" + weapon.name() + " §7needs §fLv " + need
+                        + "§7, you are §fLv " + have + " §c(-"
+                        + Math.round((1 - frac) * 100) + "% damage)");
+            }
             player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.5f);
             return;
         }
