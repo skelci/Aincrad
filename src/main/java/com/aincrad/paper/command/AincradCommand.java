@@ -16,7 +16,7 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of(
             "guild", "party", "quest", "progression", "dungeon", "economy", "item", "mob", "skill",
-            "stat", "floor", "town", "boss",
+            "stat", "floor", "town", "boss", "probe",
             "restock", "restockall", "rebuild", "purgevanilla", "mobcount", "lastchange", "help",
             "ambient", "treecount", "stonecount"
     );
@@ -186,6 +186,27 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
                     fd.rebuildSite(Integer.parseInt(args[1]));
                 }
                 sender.sendMessage("§aDungeon rebuild complete.");
+                return true;
+            }
+            case "probe" -> {
+                if (!sender.hasPermission("aincrad.admin")) {
+                    sender.sendMessage("§cAdmin only");
+                    return true;
+                }
+                if (args.length < 5) {
+                    sender.sendMessage("§e/aincrad probe <world> <x> <y> <z>");
+                    return true;
+                }
+                var pw = plugin.getServer().getWorld(args[1]);
+                if (pw == null) {
+                    sender.sendMessage("§cUnknown world " + args[1]);
+                    return true;
+                }
+                var pb = pw.getBlockAt(Integer.parseInt(args[2]), Integer.parseInt(args[3]),
+                        Integer.parseInt(args[4]));
+                sender.sendMessage("§f" + pb.getBlockData().getAsString()
+                        + " §7| below: §f" + pb.getRelative(0, -1, 0).getBlockData().getAsString()
+                        + " §7| above: §f" + pb.getRelative(0, 1, 0).getBlockData().getAsString());
                 return true;
             }
             case "town" -> {
