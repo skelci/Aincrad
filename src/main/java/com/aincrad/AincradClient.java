@@ -13,6 +13,7 @@ public class AincradClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         AincradMod.LOGGER.info("Aincrad client initialized");
+        com.aincrad.client.SkillKeys.register();
         MapKey.register();
         BossFx.register();
         HudStats.register();
@@ -20,6 +21,7 @@ public class AincradClient implements ClientModInitializer {
         HudOverlay.register();
         HudManager hudManager = HudManager.getInstance();
         hudManager.register(new PlayerStatusPanel());
+        hudManager.register(new SkillCooldownBar());
         hudManager.register(new BossHealthBar());
         hudManager.register(new Minimap());
         AincradMod.LOGGER.info("Aincrad HUD initialized");

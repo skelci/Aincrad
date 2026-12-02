@@ -1,0 +1,70 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:chainmail_boots": 1,
+      "minecraft:cooked_beef": 3,
+      "minecraft:chainmail_helmet": 1,
+      "minecraft:chainmail_chestplate": 1,
+      "minecraft:porkchop": 2,
+      "minecraft:bread": 20,
+      "minecraft:cooked_chicken": 2,
+      "minecraft:iron_sword": 142,
+      "minecraft:chainmail_leggings": 1
+    },
+    "minecraft:picked_up": {
+      "minecraft:chainmail_boots": 1,
+      "minecraft:bookshelf": 1,
+      "minecraft:porkchop": 2,
+      "minecraft:chainmail_leggings": 1,
+      "minecraft:stone_sword": 1,
+      "minecraft:cooked_beef": 3,
+      "minecraft:cooked_chicken": 2,
+      "minecraft:bread": 5
+    },
+    "minecraft:killed": {
+      "minecraft:zombified_piglin": 1,
+      "minecraft:pillager": 4,
+      "minecraft:stray": 1,
+      "minecraft:skeleton": 5,
+      "minecraft:pig": 5,
+      "minecraft:witch": 3,
+      "minecraft:vindicator": 1,
+      "minecraft:bat": 1,
+      "minecraft:spider": 12,
+      "minecraft:zombie": 2,
+      "minecraft:horse": 1,
+      "minecraft:husk": 10,
+      "minecraft:cave_spider": 1,
+      "minecraft:chicken": 1,
+      "minecraft:evoker": 1,
+      "minecraft:cow": 3,
+      "minecraft:wolf": 2
+    },
+    "minecraft:dropped": {
+      "minecraft:bookshelf": 2
+    },
+    "minecraft:custom": {
+      "minecraft:time_since_rest": 499128,
+      "minecraft:walk_one_cm": 223811,
+      "minecraft:leave_game": 13,
+      "minecraft:mob_kills": 54,
+      "minecraft:damage_taken": 1512,
+      "minecraft:play_time": 499128,
+      "minecraft:damage_dealt": 17840,
+      "minecraft:jump": 1735,
+      "minecraft:time_since_death": 499128,
+      "minecraft:drop": 2,
+      "minecraft:open_barrel": 11,
+      "minecraft:sprint_one_cm": 212481,
+      "minecraft:open_chest": 8,
+      "minecraft:fall_one_cm": 36596,
+      "minecraft:total_world_time": 499128,
+      "minecraft:fly_one_cm": 407462,
+      "minecraft:walk_on_water_one_cm": 4151,
+      "minecraft:crouch_one_cm": 1548,
+      "minecraft:sneak_time": 850,
+      "minecraft:climb_one_cm": 3250
+    }
+  },
+  "DataVersion": 5023
+}

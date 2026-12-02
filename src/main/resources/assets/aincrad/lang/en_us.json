@@ -1,4 +1,13 @@
 {
   "key.category.aincrad.keybinds": "Aincrad",
-  "key.aincrad.world_map": "Open World Map"
+  "key.aincrad.world_map": "Open World Map",
+  "key.aincrad.skill.1": "Drive Slot 1 (Z)",
+  "key.aincrad.skill.2": "Drive Slot 2 (X)",
+  "key.aincrad.skill.3": "Drive Slot 3 (C)",
+  "key.aincrad.skill.4": "Drive Slot 4 (V)",
+  "key.aincrad.skill.5": "Drive Slot 5 (G)",
+  "key.aincrad.skill.6": "Drive Slot 6 (H)",
+  "key.aincrad.skill.7": "Drive Slot 7 (J)",
+  "key.aincrad.skill.8": "Drive Slot 8 (K)",
+  "key.aincrad.skill.9": "Drive Slot 9 (L)"
 }
