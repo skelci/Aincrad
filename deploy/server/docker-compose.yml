@@ -18,6 +18,7 @@ services:
       - ./data:/server/data
       - ./world:/server/world
       - ./bukkit.yml:/server/bukkit.yml
+      - ./spigot.yml:/server/spigot.yml
       - ./world_nether:/server/world_nether
       - ./world_the_end:/server/world_the_end
       - ./datapacks:/server/world/datapacks:ro
