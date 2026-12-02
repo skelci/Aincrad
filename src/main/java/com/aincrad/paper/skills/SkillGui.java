@@ -84,7 +84,8 @@ public final class SkillGui implements InventoryHolder {
             lore.add(LEGACY.deserialize("§6Power §f" + fmtPower(def.power())
                     + " §8• §e" + def.usage() + " §8×" + def.usagePerRank() + "§7/rank"));
             lore.add(LEGACY.deserialize("§dLv " + def.requiredLevel()
-                    + " §8• §7Rank-up: §c" + def.upgradeCost() + " Col §8+ §c"
+                    + " §8• §7Rank-up: §c" + PaperSkillService.upgradeCost(def, Math.max(1, rank))
+                    + " Col §8+ §c"
                     + PaperSkillService.upgradePoints(def, Math.max(1, rank)) + " pts"));
             if (!ok) {
                 int lvl = com.aincrad.paper.progression.ProgressionManager.getInstance()

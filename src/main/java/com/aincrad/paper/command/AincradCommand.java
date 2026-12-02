@@ -198,6 +198,8 @@ public class AincradCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 var pw = plugin.getServer().getWorld(args[1]);
+                if (pw == null && args[1].equals("aincrad:floor_1"))
+                    pw = plugin.getServer().getWorld("world_aincrad_floor_1");
                 if (pw == null) {
                     sender.sendMessage("§cUnknown world " + args[1]);
                     return true;
