@@ -105,7 +105,7 @@ public class PaperSkillService {
                 22, 25, 7, Effect.REGEN, 1.5, "HEAL", 5, 150, 5, "f1_weeping_stone", Material.GLASS_BOTTLE));
         register(new SkillDef("fighter_stance", "Fighter Stance",
                 "+40% attack damage for 12 seconds.",
-                15, 30, 7, Effect.BUFF_ATTACK, 0.4, "USE", 4, 150, 5, null, Material.IRON_SWORD));
+                15, 30, 7, Effect.BUFF_ATTACK, 0.4, "USE", 4, 150, 5, null, Material.DIAMOND_SWORD));
         register(new SkillDef("guardian_stance", "Guardian Stance",
                 "-45% damage taken for 12 seconds.",
                 15, 30, 7, Effect.BUFF_DEFENSE, 0.45, "USE", 4, 150, 5, null, Material.CHAINMAIL_CHESTPLATE));

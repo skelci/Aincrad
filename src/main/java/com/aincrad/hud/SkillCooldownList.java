@@ -11,16 +11,16 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Locale;
 
 /**
- * Bottom-right drive list: one compact row per bound ability — item icon, live key, name, and the
+ * Bottom-right drive list: one compact row per bound ability — item icon, live key, and the
  * cooldown the server says is left (recomputed from the server deadline every frame, never faked).
- * No outlines or divider lines: rows are separated by a plain gap only.
+ * Slot 1 is the top row; no outlines or divider lines, rows are separated by a plain gap only.
  */
 public class SkillCooldownList extends HudElement {
 
     private static final int ROW_H = 16;
     private static final int ROW_GAP = 2;
     private static final int ICON = 16;
-    private static final int WIDTH = 118;
+    private static final int WIDTH = 76;
     private static final int MARGIN_RIGHT = 4;
     private static final int MARGIN_BOTTOM = 4;
     private static final int MAX_ROWS = SkillHudState.SLOTS;
@@ -55,13 +55,18 @@ public class SkillCooldownList extends HudElement {
         int topLimit = Math.max(MARGIN_BOTTOM, Minimap.reservedBottom() + 2);
         int maxRows = Math.max(1, (bottom - topLimit + ROW_GAP) / (ROW_H + ROW_GAP));
 
+        int rows = 0;
+        for (int i = 0; i < MAX_ROWS; i++) if (SkillHudState.bound(i)) rows++;
+        rows = Math.min(rows, maxRows);
+        int top0 = bottom - (rows * (ROW_H + ROW_GAP) - ROW_GAP);
+
         int row = 0;
-        for (int i = 0; i < MAX_ROWS && row < maxRows; i++) {
+        for (int i = 0; i < MAX_ROWS && row < rows; i++) {
             if (!SkillHudState.bound(i)) continue;
             long remaining = SkillHudState.remainingMs(i);
             boolean cooling = remaining > 0;
-            int rowBottom = bottom - row * (ROW_H + ROW_GAP);
-            int top = rowBottom - ROW_H;
+            int top = top0 + row * (ROW_H + ROW_GAP);
+            int rowBottom = top + ROW_H;
 
             extractor.fill(x0, top, x0 + WIDTH, rowBottom, PLATE);
             drawIcon(extractor, font, i, x0 + 2, top);
@@ -73,10 +78,6 @@ public class SkillCooldownList extends HudElement {
 
             String time = cooling ? format(remaining) : "ready";
             int timeX = right - 3 - font.width(time);
-            int nameX = keyX + font.width(hotkey) + 5;
-            String name = fit(font, SkillHudState.name(i), timeX - 3 - nameX);
-            extractor.text(font, name, nameX, top + 4,
-                    cooling ? HudPalette.TEXT_SECONDARY : HudPalette.TEXT_PRIMARY, true);
             extractor.text(font, time, timeX, top + 4,
                     cooling ? HudPalette.DEBUFF_GLOW : HudPalette.BUFF_GLOW, true);
 
@@ -106,15 +107,5 @@ public class SkillCooldownList extends HudElement {
         double secs = remainingMs / 1000.0;
         return secs >= 10.0 ? String.format(Locale.ROOT, "%.0fs", secs)
                 : String.format(Locale.ROOT, "%.1fs", secs);
-    }
-
-    private static String fit(Font font, String text, int maxWidth) {
-        if (text == null || text.isEmpty() || maxWidth <= 0) return "";
-        if (font.width(text) <= maxWidth) return text;
-        for (int n = text.length() - 1; n > 0; n--) {
-            String cut = text.substring(0, n) + "..";
-            if (font.width(cut) <= maxWidth) return cut;
-        }
-        return "..";
     }
 }
