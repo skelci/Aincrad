@@ -154,10 +154,20 @@ public class PaperSkillService {
 
     public static double maxMana(Player player) {
         int level = ProgressionManager.getInstance().getProgression(player.getUniqueId()).getLevel();
-        double base = 100 + ProgressionManager.statBonus(6.0, level);
+        double base = manaFromLevel(level);
         int spirit = ProgressionManager.getInstance().allocated(player.getUniqueId(),
                 com.aincrad.paper.progression.PlayerProgression.Stat.SPIRIT);
-        return base * (1.0 + 0.04 * spirit);
+        return base * spiritManaMultiplier(spirit);
+    }
+
+    /** Base + level component of the mana pool (no Spirit multiplier). */
+    public static double manaFromLevel(int level) {
+        return 100 + ProgressionManager.statBonus(6.0, level);
+    }
+
+    /** Spirit's multiplicative share of max MP (+4% per allocated point). */
+    public static double spiritManaMultiplier(int spirit) {
+        return 1.0 + 0.04 * spirit;
     }
 
     /**

@@ -45,12 +45,47 @@ public class ItemMechanicListener implements Listener {
     public static double totalDefense(Player player) {
         int level = com.aincrad.paper.progression.ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
-        double defense = com.aincrad.paper.progression.ProgressionManager.levelDefense(level);
+        return com.aincrad.paper.progression.ProgressionManager.levelDefense(level)
+                + equipmentDefense(player);
+    }
+
+    /**
+     * Defense contributed by worn Aincrad gear — the exact loop {@link #totalDefense} and
+     * the damage reduction read. Read-only helper for per-source display.
+     */
+    public static double equipmentDefense(Player player) {
+        double defense = 0.0;
         for (ItemStack armor : player.getInventory().getArmorContents()) {
             ItemDefs.Def def = ItemDefs.resolve(armor);
             if (def != null) defense += def.defense();
         }
         return defense;
+    }
+
+    /**
+     * Total attack power percentage bonus applied by {@link #onPlayerAttack}:
+     * level-granted strength plus +2% per allocated STR point. Read-only helper.
+     */
+    public static double attackPowerPercent(int level, int strengthAlloc) {
+        return com.aincrad.paper.progression.ProgressionManager.strengthOf(level)
+                + 2.0 * strengthAlloc;
+    }
+
+    /**
+     * Active attack-stance multiplier for display. Unlike {@link #attackBuff} this never
+     * evicts the expired entry — it is safe to call from a GUI tick.
+     */
+    public static double activeAttackBuff(Player p) {
+        double[] s = STANCES.get(p.getUniqueId());
+        if (s == null || System.currentTimeMillis() > (long) s[2]) return 1.0;
+        return s[0] == 1 ? 1.0 + s[1] : 1.0;
+    }
+
+    /** Active defense-stance damage factor for display; read-only (see {@link #activeAttackBuff}). */
+    public static double activeDefenseBuffFactor(Player p) {
+        double[] s = STANCES.get(p.getUniqueId());
+        if (s == null || System.currentTimeMillis() > (long) s[2]) return 1.0;
+        return s[0] == 2 ? Math.max(0.2, 1.0 - s[1]) : 1.0;
     }
 
     private static double defenseBuff(Player p) {
@@ -113,8 +148,7 @@ public class ItemMechanicListener implements Listener {
                 .allocated(player.getUniqueId(),
                         com.aincrad.paper.progression.PlayerProgression.Stat.STRENGTH);
         double damage = base * mult * skillMult
-                * (100.0 + com.aincrad.paper.progression.ProgressionManager.strengthOf(lvl)
-                    + 2.0 * strAlloc) / 100.0;
+                * (100.0 + attackPowerPercent(lvl, strAlloc)) / 100.0;
         event.setDamage(damage);
 
         if (weapon != null) {

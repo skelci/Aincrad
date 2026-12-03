@@ -133,7 +133,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             sender.sendMessage("§6§l— Aincrad commands —");
             sender.sendMessage("§e/skills §7— skill menu (rank up, bind drives)");
             sender.sendMessage("§e/drives §7— drive slot manager (what is on slots 1-9)");
-            sender.sendMessage("§e/stats §7or §e/level §7— level, XP, points");
+            sender.sendMessage("§e/stats §7— full stat panel with per-source breakdown; §e/level §7— level, XP, points");
             sender.sendMessage("§e/playtime §7— total hours played on the server");
             sender.sendMessage("§e/shop §7— buy gear/food; §7shift-click own item inside to sell");
             sender.sendMessage("§e/attributes §7— spend stat points on Strength/Vitality/Agility/Spirit");
@@ -177,48 +177,20 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             }
         }, 40L, 20L);
         org.bukkit.command.CommandExecutor statsView = (sender, command, label, args) -> {
-            if (!(sender instanceof org.bukkit.entity.Player p)) {
-                sender.sendMessage("Player only");
+            if (sender instanceof org.bukkit.entity.Player p) {
+                com.aincrad.paper.progression.StatsGui.open(p);
                 return true;
             }
-            int lvl = com.aincrad.paper.progression.ProgressionManager.getInstance()
-                    .getProgression(p.getUniqueId()).getLevel();
-            Double maxHp = com.aincrad.paper.progression.ProgressionManager.currentMaxHealth(p);
-            double def = com.aincrad.paper.listener.ItemMechanicListener.totalDefense(p);
-            int str = com.aincrad.paper.progression.ProgressionManager.strengthOf(lvl);
-            double mp = com.aincrad.paper.skills.PaperSkillService.mana(p);
-            double maxMp = com.aincrad.paper.skills.PaperSkillService.maxMana(p);
-            double st = com.aincrad.paper.progression.StaminaService.current(p);
-            double maxSt = com.aincrad.paper.progression.StaminaService.maxStamina(lvl);
-            sender.sendMessage("§6§lStats §7(Lv " + lvl + ")");
-            sender.sendMessage("§cHP: §f" + String.format(java.util.Locale.ROOT, "%.1f", p.getHealth())
-                    + " / " + (maxHp == null ? "n/a" : String.format(java.util.Locale.ROOT, "%.1f", maxHp)));
-            sender.sendMessage("§9Defense: §f" + String.format(java.util.Locale.ROOT, "%.1f", def));
-            sender.sendMessage("§aStrength: §f" + str);
-            sender.sendMessage("§bMP: §f" + String.format(java.util.Locale.ROOT, "%.0f", mp)
-                    + " / " + String.format(java.util.Locale.ROOT, "%.0f", maxMp));
-            sender.sendMessage("§eST: §f" + String.format(java.util.Locale.ROOT, "%.0f", st)
-                    + " / " + String.format(java.util.Locale.ROOT, "%.0f", maxSt));
-            var prog = com.aincrad.paper.progression.ProgressionManager.getInstance()
-                    .getProgression(p.getUniqueId());
-            sender.sendMessage("§7Unspent: §f" + prog.getStatPoints() + " §7stat points, §f"
-                    + prog.getSkillPoints() + " §7skill points §8(/aincrad stat <str|vit|agi|spi>)");
-            sender.sendMessage("§7Allocated: §cSTR " + prog.allocated(com.aincrad.paper.progression
-                            .PlayerProgression.Stat.STRENGTH)
-                    + " §aVIT " + prog.allocated(com.aincrad.paper.progression
-                            .PlayerProgression.Stat.VITALITY)
-                    + " §eAGI " + prog.allocated(com.aincrad.paper.progression
-                            .PlayerProgression.Stat.AGILITY)
-                    + " §9SPIR " + prog.allocated(com.aincrad.paper.progression
-                            .PlayerProgression.Stat.SPIRIT));
-            double hpRegen = com.aincrad.paper.progression.PassiveSkills.hpRegenPerTwoSeconds(lvl);
-            double mpRate = com.aincrad.paper.progression.PassiveSkills.mpRegenPerSecond(lvl) * 100.0;
-            double stRate = com.aincrad.paper.progression.StaminaService.regenPerTwoSeconds(lvl);
-            double speedPct = com.aincrad.paper.progression.PassiveSkills.speedBonus(lvl) / 0.1 * 100.0;
-            sender.sendMessage("§dPassives: §fHP +" + String.format(java.util.Locale.ROOT, "%.1f", hpRegen)
-                    + "/2s §7| §bMP +" + String.format(java.util.Locale.ROOT, "%.2f", mpRate)
-                    + "%/s §7| §eST +" + String.format(java.util.Locale.ROOT, "%.2f", stRate)
-                    + "/2s (when hunger is full) §7| §eSpeed +" + String.format(java.util.Locale.ROOT, "%.0f", speedPct) + "%");
+            // Console keeps a text summary (same numbers as the GUI panel).
+            org.bukkit.entity.Player target =
+                    args.length >= 1 ? getServer().getPlayerExact(args[0]) : null;
+            if (target == null) {
+                sender.sendMessage("Players open the /stats GUI. Console usage: /stats <online player>");
+                return true;
+            }
+            for (String line : com.aincrad.paper.progression.StatsGui.consoleSummary(target)) {
+                sender.sendMessage(line);
+            }
             return true;
         };
         registerCommand("stats", statsView);
@@ -268,6 +240,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         com.aincrad.paper.skills.ShopGui.registerListener(this);
         com.aincrad.paper.skills.SkillDriveGui.registerListener(this);
         com.aincrad.paper.progression.AttributeGui.registerListener(this);
+        com.aincrad.paper.progression.StatsGui.registerListener(this);
         new com.aincrad.paper.mobs.MobFrenzy(this);
         com.aincrad.paper.hud.StatsSync.start(this);
         com.aincrad.paper.hud.SkillStateSync.start(this);

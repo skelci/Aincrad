@@ -113,7 +113,7 @@ public final class AttributeGui implements InventoryHolder {
         render();
     }
 
-    private static Material iconOf(PlayerProgression.Stat stat) {
+    static Material iconOf(PlayerProgression.Stat stat) {
         return switch (stat) {
             case STRENGTH -> Material.IRON_SWORD;
             case VITALITY -> Material.GOLDEN_APPLE;
@@ -122,7 +122,7 @@ public final class AttributeGui implements InventoryHolder {
         };
     }
 
-    private static String colorOf(PlayerProgression.Stat stat) {
+    static String colorOf(PlayerProgression.Stat stat) {
         return switch (stat) {
             case STRENGTH -> "§c";
             case VITALITY -> "§a";
@@ -131,7 +131,7 @@ public final class AttributeGui implements InventoryHolder {
         };
     }
 
-    private static String labelOf(PlayerProgression.Stat stat) {
+    static String labelOf(PlayerProgression.Stat stat) {
         return switch (stat) {
             case STRENGTH -> "Strength";
             case VITALITY -> "Vitality";
@@ -143,7 +143,7 @@ public final class AttributeGui implements InventoryHolder {
     // Mirrors the literals at the four consumption sites (ItemMechanicListener damage,
     // ProgressionManager.syncStats, PassiveSkills.syncSpeed, PaperSkillService.maxMana);
     // none of them publish an accessor, so the numbers are restated here for the lore.
-    private static String perPoint(PlayerProgression.Stat stat, int level) {
+    static String perPoint(PlayerProgression.Stat stat, int level) {
         return switch (stat) {
             case STRENGTH -> "+2% weapon damage";
             case VITALITY -> "+" + num(0.6 * ProgressionManager.threatScale(level)) + " max HP";
@@ -152,7 +152,7 @@ public final class AttributeGui implements InventoryHolder {
         };
     }
 
-    private static String bonus(PlayerProgression.Stat stat, int level, int points) {
+    static String bonus(PlayerProgression.Stat stat, int level, int points) {
         if (points <= 0) return "none yet";
         return switch (stat) {
             case STRENGTH -> "+" + num(2.0 * points) + "% weapon damage";

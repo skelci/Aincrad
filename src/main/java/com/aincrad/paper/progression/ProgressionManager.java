@@ -144,6 +144,15 @@ public final class ProgressionManager {
         return compoundBonus(1.0, level);
     }
 
+    /**
+     * Vitality's share of the max-health modifier — the exact expression {@link #syncStats}
+     * applies. Read-only helper so the stats GUI can attribute health per source without
+     * duplicating the formula.
+     */
+    public static double vitalityHealthBonus(int level, int vitalityPoints) {
+        return vitalityPoints <= 0 ? 0.0 : 0.6 * threatScale(level) * vitalityPoints;
+    }
+
     private static org.bukkit.attribute.AttributeInstance healthInstance(
             org.bukkit.entity.Player player) {
         for (String key : new String[]{"generic.max_health", "max_health"}) {
@@ -174,7 +183,7 @@ public final class ProgressionManager {
             if (HP_MOD_ID.equals(m.getUniqueId())) instance.removeModifier(m);
         double bonus = bonusHealth(level);
         int vit = getProgression(player.getUniqueId()).allocated(PlayerProgression.Stat.VITALITY);
-        if (vit > 0) bonus += 0.6 * threatScale(level) * vit;
+        if (vit > 0) bonus += vitalityHealthBonus(level, vit);
         if (bonus > 0) {
             instance.addModifier(new org.bukkit.attribute.AttributeModifier(
                     HP_MOD_ID, "aincrad:level_health", bonus,
@@ -197,9 +206,15 @@ public final class ProgressionManager {
             org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayer(progression.getPlayerId());
             if (p != null) {
                 syncStats(p);
-                p.sendMessage("§aLevel " + progression.getLevel() + " §7(+2 STR, HP +"
-                        + String.format(java.util.Locale.ROOT, "%.2f",
-                                bonusHealth(progression.getLevel()) - bonusHealth(oldLevel)) + ")");
+                int lvl = progression.getLevel();
+                double hp = bonusHealth(lvl) - bonusHealth(oldLevel);
+                double mp = com.aincrad.paper.skills.PaperSkillService.manaFromLevel(lvl)
+                        - com.aincrad.paper.skills.PaperSkillService.manaFromLevel(oldLevel);
+                double sp = statBonus(2.0, lvl) - statBonus(2.0, oldLevel);
+                java.util.Locale loc = java.util.Locale.ROOT;
+                p.sendMessage("§aLevel " + lvl + " §7(+2 STR, HP +"
+                        + String.format(loc, "%.2f", hp) + ", MP +" + String.format(loc, "%.1f", mp)
+                        + ", SP +" + String.format(loc, "%.1f", sp) + ")");
             }
         }
         return levelsGained;

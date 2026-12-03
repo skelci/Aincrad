@@ -18,12 +18,17 @@ public final class StaminaService {
     }
 
     public static double regenPerTwoSeconds(int level) {
-        return 0.4 + level * 0.03;
+        return Math.max(2.0, maxStamina(level) * 0.10);
     }
 
-    /** Sprinting burns a tenth of the pool every two seconds, so ~20 s from full. */
+    /** Effective stamina regen per second (what the stats GUI shows as %/s). */
+    public static double regenPerSecond(int level) {
+        return regenPerTwoSeconds(level) / 2.0;
+    }
+
+    /** Sprinting burns 6% of the pool every two seconds, so ~33 s from full. */
     public static double sprintDrainPerTwoSeconds(int level) {
-        return Math.max(2.0, maxStamina(level) * 0.10);
+        return Math.max(1.5, maxStamina(level) * 0.06);
     }
 
     public static double current(Player player) {
@@ -64,7 +69,7 @@ public final class StaminaService {
             setCurrent(player, value - sprintDrainPerTwoSeconds(level));
             return;
         }
-        if (player.getFoodLevel() < 20) return;
+        if (player.getFoodLevel() < 12) return;
         if (value >= max) return;
         setCurrent(player, value + regenPerTwoSeconds(level));
     }
