@@ -105,7 +105,7 @@ public final class FloorDungeons implements Listener {
             boolean gated = w.getPersistentDataContainer().has(bossSpawnedKey(i), wpc);
             if (!gated
                     || mobs.countDungeonBossesNear(w, p.x(), p.z(), 260) > 0
-                    || mobs.countRegularDungeonMobsNear(w, p.x(), p.z(), 260) > 0) {
+                    || !cleared(w, i)) {
                 rearmAt.remove(i);
                 continue;
             }
@@ -227,7 +227,7 @@ public final class FloorDungeons implements Listener {
             var spawnedKey = bossSpawnedKey(i);
             if (w.getPersistentDataContainer().has(spawnedKey,
                     org.bukkit.persistence.PersistentDataType.BYTE)) continue;
-            if (mobs.countRegularDungeonMobsNear(w, p.x(), p.z(), 260) > 0) continue;
+            if (!cleared(w, i)) continue;
             if (mobs.countDungeonBossesNear(w, p.x(), p.z(), 260) > 0) {
                 w.getPersistentDataContainer().set(spawnedKey,
                         org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
@@ -241,6 +241,57 @@ public final class FloorDungeons implements Listener {
         return new org.bukkit.NamespacedKey(plugin, "dungeon_boss_spawned_" + idx);
     }
 
+    /**
+     * Room mobs live in chunks that are usually unloaded, and World#getEntities()
+     * only sees loaded chunks - counting them made an untouched dungeon look cleared
+     * and let the boss spawn next to a full flock. The kill ledger on the world PDC
+     * is authoritative: set when a site is stocked, decremented on death.
+     */
+    private org.bukkit.NamespacedKey aliveKey(int idx) {
+        return new org.bukkit.NamespacedKey(plugin, "dungeon_alive_" + idx);
+    }
+
+    private int aliveStored(World w, int idx) {
+        Integer v = w.getPersistentDataContainer().get(
+                aliveKey(idx), org.bukkit.persistence.PersistentDataType.INTEGER);
+        return v == null || v < 0 ? 0 : v;
+    }
+
+    private void setAlive(World w, int idx, int n) {
+        w.getPersistentDataContainer().set(aliveKey(idx),
+                org.bukkit.persistence.PersistentDataType.INTEGER, Math.max(0, n));
+    }
+
+    /** A site is cleared only when the ledger and every loaded mob agree. */
+    private boolean cleared(World w, int idx) {
+        Point p = POINTS.get(idx);
+        return aliveStored(w, idx) <= 0
+                && mobs.countRegularDungeonMobsNear(w, p.x(), p.z(), 260) == 0;
+    }
+
+    private int siteAt(double x, double z) {
+        for (int i = 0; i < POINTS.size(); i++) {
+            Point p = POINTS.get(i);
+            if (Math.abs(x - p.x()) <= 260 && Math.abs(z - p.z()) <= 260) return i;
+        }
+        return -1;
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onRoomMobDeath(org.bukkit.event.entity.EntityDeathEvent event) {
+        if (mobs == null) return;
+        var loc = event.getEntity().getLocation();
+        if (loc.getY() >= 62) return;
+        String id = event.getEntity().getPersistentDataContainer().get(
+                com.aincrad.paper.mobs.MobSpawnService.KEY_MOB,
+                org.bukkit.persistence.PersistentDataType.STRING);
+        if (id == null || id.equals("dungeon_boss")) return;
+        int idx = siteAt(loc.getX(), loc.getZ());
+        if (idx < 0) return;
+        World w = event.getEntity().getWorld();
+        setAlive(w, idx, aliveStored(w, idx) - 1);
+    }
+
     private boolean spawnBossForSite(World w, int idx) {
         if (mobs == null) return false;
         Point p = POINTS.get(idx);
@@ -252,7 +303,7 @@ public final class FloorDungeons implements Listener {
                     org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
             return true;
         }
-        if (mobs.countRegularDungeonMobsNear(w, p.x(), p.z(), 260) > 0) return false;
+        if (!cleared(w, idx)) return false;
         Location anchor = bossAnchors.get(idx);
         if (anchor == null) return false;
         String name = BOSS_NAMES[idx];
@@ -274,6 +325,7 @@ public final class FloorDungeons implements Listener {
         bossAnchors.remove(idx);
         Point pt = POINTS.get(idx);
         if (mobs != null) mobs.purgeDungeonMobsNear(w, pt.x(), pt.z(), 260);
+        setAlive(w, idx, 0);
         stockSite(w, idx);
         int refilled = refreshChests(w, idx, false);
         plugin.getLogger().info("Restocked " + NAMES[idx] + ", " + refilled + " chests re-looted");
@@ -283,8 +335,9 @@ public final class FloorDungeons implements Listener {
         var ok = new org.bukkit.NamespacedKey(plugin, "dungeon_stock_ok_" + idx);
         var key = new org.bukkit.NamespacedKey(plugin, "dungeon_stock9_" + idx);
         Point pt = POINTS.get(idx);
-        boolean hasMobs = mobs != null
-                && mobs.countRegularDungeonMobsNear(w, pt.x(), pt.z(), 260) > 0;
+        boolean hasMobs = aliveStored(w, idx) > 0
+                || (mobs != null
+                        && mobs.countRegularDungeonMobsNear(w, pt.x(), pt.z(), 260) > 0);
         boolean bossSpawned = w.getPersistentDataContainer().has(
                 bossSpawnedKey(idx), org.bukkit.persistence.PersistentDataType.BYTE);
 
@@ -754,6 +807,7 @@ public final class FloorDungeons implements Listener {
 
         if (stockOnly) {
             int n = stockRooms(w, layouts, gx, gz, idx);
+            setAlive(w, idx, n);
             w.playSound(new Location(w, cx + 0.5, FLOOR_Y[0] + 2.0, cz + 0.5),
                     org.bukkit.Sound.ENTITY_ENDER_DRAGON_GROWL, 3f, 0.75f);
             plugin.getLogger().info("Dungeon stocked: " + NAMES[idx] + " (" + n + " mobs)");
