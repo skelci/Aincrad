@@ -42,8 +42,7 @@ public final class StatsGui implements InventoryHolder {
     private static final int SIZE = 27;
     /** Row 1: the nine combat/resource stats. */
     private static final int[] STAT_SLOTS = {0, 1, 2, 3, 4, 5, 6, 7, 8};
-    /** Row 2: allocated attributes + level/XP info (AttributeGui's slot convention). */
-    private static final int[] ATTR_SLOTS = {10, 12, 14, 16};
+    /** Row 2: level/XP and point info (attributes live in row 1 lore). */
     private static final int LEVEL_SLOT = 13;
     private static final int POINTS_SLOT = 22;
 
@@ -89,10 +88,6 @@ public final class StatsGui implements InventoryHolder {
         inventory.setItem(STAT_SLOTS[7], mpRegenItem(lvl));
         inventory.setItem(STAT_SLOTS[8], staminaRegenItem(lvl));
 
-        PlayerProgression.Stat[] stats = PlayerProgression.Stat.values();
-        for (int i = 0; i < stats.length && i < ATTR_SLOTS.length; i++) {
-            inventory.setItem(ATTR_SLOTS[i], attributeItem(stats[i], prog, lvl));
-        }
         inventory.setItem(LEVEL_SLOT, levelItem(prog));
         inventory.setItem(POINTS_SLOT, pointsItem(prog));
     }
@@ -270,20 +265,6 @@ public final class StatsGui implements InventoryHolder {
         return icon(new ItemStack(Material.GOLDEN_CARROT),
                 Component.text("§eST Regen: §f" + f(perSec / max * 100.0, 2) + "%/s §8["
                         + f(perSec, 2) + "/s]"), lore);
-    }
-
-    private ItemStack attributeItem(PlayerProgression.Stat stat, PlayerProgression prog, int lvl) {
-        int value = prog.allocated(stat);
-        List<Component> lore = new ArrayList<>();
-        lore.add(line("§7Allocated: §f" + value + " §8/ "
-                + PlayerProgression.MAX_ALLOCATED_PER_STAT));
-        lore.add(line("§7Per point: §f" + AttributeGui.perPoint(stat, lvl)));
-        lore.add(line("§7Gives now: §f" + AttributeGui.bonus(stat, lvl, value)));
-        lore.add(line("§7Unspent points: §b" + prog.getStatPoints() + " §8(/attributes)"));
-        return icon(new ItemStack(AttributeGui.iconOf(stat)),
-                Component.text(AttributeGui.colorOf(stat) + AttributeGui.labelOf(stat)
-                        + ": §f" + value + " §8/ " + PlayerProgression.MAX_ALLOCATED_PER_STAT),
-                lore);
     }
 
     private ItemStack levelItem(PlayerProgression prog) {
