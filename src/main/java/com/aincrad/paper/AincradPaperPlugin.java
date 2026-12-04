@@ -103,6 +103,14 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         });
         registerCommand("shop", (sender, command, label, args) -> {
             if (sender instanceof org.bukkit.entity.Player p) {
+                // Text subcommands go to the command handler; bare /shop opens the GUI.
+                if (args.length >= 1 && (args[0].equalsIgnoreCase("list")
+                        || args[0].equalsIgnoreCase("buy")
+                        || args[0].equalsIgnoreCase("sell")
+                        || args[0].equalsIgnoreCase("upgrade"))) {
+                    return new com.aincrad.paper.command.ShopCommandHandler()
+                            .onCommand(sender, command, label, args);
+                }
                 com.aincrad.paper.skills.ShopGui.open(p);
             } else {
                 sender.sendMessage("Player only");
@@ -143,7 +151,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             sender.sendMessage("§e/drives §7— drive slot manager (what is on slots 1-9)");
             sender.sendMessage("§e/stats §7— full stat panel with per-source breakdown; §e/level §7— level, XP, points");
             sender.sendMessage("§e/playtime §7— total hours played on the server");
-            sender.sendMessage("§e/shop §7— buy gear/food; §7shift-click own item inside to sell");
+            sender.sendMessage("§e/shop §7— buy gear/food; §7shift-click own item inside to sell; §7/shop upgrade §7— worn armour → next tier");
             sender.sendMessage("§e/attributes §7— spend stat points on Strength/Vitality/Agility/Spirit");
             sender.sendMessage("§e/accessories §7— accessory bag: wear stat trinkets (one of each, rarer is better)");
             sender.sendMessage("§e/quests §7— quest book (accept / track / turn in)");

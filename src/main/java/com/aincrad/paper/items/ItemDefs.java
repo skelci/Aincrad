@@ -218,6 +218,95 @@ public final class ItemDefs {
         return FOOD_PRICES.get(id);
     }
 
+    // ----------------------------------------------------------------------
+    // Gear progression ladders — THE single source of truth for "previous tier".
+    // Encoded by explicit id order, never derived from rarity or levelReq.
+    // A def whose id appears here (except the ungated heads below) can only be
+    // bought once the player OWNS its predecessor (see ownsPurchased).
+    // Ungated heads: hunting_knife and anneal_blade — both instantly buyable by
+    // a fresh player (knight_sword is the first gated weapon) — plus every
+    // sprout_* armour piece, the entry point of each armour chain.
+    // ----------------------------------------------------------------------
+
+    /** Strict weapon ladder (Slot.HAND), weakest → strongest. */
+    public static final List<String> WEAPON_CHAIN = List.of(
+            "hunting_knife", "anneal_blade", "knight_sword", "reinforced_sword",
+            "flicking_rapier", "iron_lord_blade", "wind_slayer", "demon_crasher",
+            "moonlit_blade", "beast_stinger", "homing_thorn", "dark_repulser",
+            "transcendent");
+
+    /** One strict ladder per armour slot, weakest → strongest. */
+    private static final Map<Slot, List<String>> ARMOUR_CHAINS = Map.of(
+            Slot.HEAD, List.of("sprout_coif", "knight_helm", "arcane_crown"),
+            Slot.CHEST, List.of("sprout_jacket", "knight_plate", "arcane_vest"),
+            Slot.LEGS, List.of("sprout_leggings", "knight_greaves", "arcane_leggings"),
+            Slot.FEET, List.of("sprout_boots", "knight_boots", "arcane_boots"));
+
+    private static final Map<String, String> PREDECESSOR = new HashMap<>();
+    private static final Map<String, String> SUCCESSOR = new HashMap<>();
+
+    private static void wireChain(List<String> chain) {
+        for (int i = 0; i + 1 < chain.size(); i++) {
+            SUCCESSOR.put(chain.get(i), chain.get(i + 1));
+            PREDECESSOR.put(chain.get(i + 1), chain.get(i));
+        }
+    }
+
+    static {
+        wireChain(WEAPON_CHAIN);
+        // Deliberate second head: a fresh player buys hunting_knife OR anneal_blade
+        // outright; the ownership gate starts at knight_sword (needs anneal_blade).
+        PREDECESSOR.remove("anneal_blade");
+        for (List<String> chain : ARMOUR_CHAINS.values()) wireChain(chain);
+    }
+
+    /** Id of the tier that must be owned before buying this one, or null when ungated. */
+    public static String predecessor(String id) {
+        return PREDECESSOR.get(id);
+    }
+
+    /** Id this def can be upgraded into, or null when it is the top of its chain. */
+    public static String successor(String id) {
+        return SUCCESSOR.get(id);
+    }
+
+    /** Display name of the required predecessor (null when ungated). */
+    public static String predecessorName(String id) {
+        String pre = PREDECESSOR.get(id);
+        if (pre == null) return null;
+        Def d = DEFS.get(pre);
+        return d == null ? pre : d.name();
+    }
+
+    /** The full ladder containing this id, or an empty list when it is not in one. */
+    public static List<String> chainFor(String id) {
+        if (WEAPON_CHAIN.contains(id)) return WEAPON_CHAIN;
+        for (List<String> chain : ARMOUR_CHAINS.values()) {
+            if (chain.contains(id)) return chain;
+        }
+        return List.of();
+    }
+
+    /**
+     * True when a purchased item of this def id is anywhere the player carries it:
+     * storage slots, worn armour and the offhand. Drives the shop's previous-tier gate.
+     */
+    public static boolean ownsPurchased(org.bukkit.entity.Player player, String id) {
+        if (id == null) return true;
+        org.bukkit.inventory.PlayerInventory inv = player.getInventory();
+        for (ItemStack stack : inv.getStorageContents()) {
+            Def def = resolve(stack);
+            if (def != null && def.id().equals(id) && isPurchased(stack)) return true;
+        }
+        for (ItemStack stack : inv.getArmorContents()) {
+            Def def = resolve(stack);
+            if (def != null && def.id().equals(id) && isPurchased(stack)) return true;
+        }
+        ItemStack off = inv.getItemInOffHand();
+        Def offDef = resolve(off);
+        return offDef != null && offDef.id().equals(id) && isPurchased(off);
+    }
+
     public static Def get(String id) {
         return DEFS.get(id);
     }

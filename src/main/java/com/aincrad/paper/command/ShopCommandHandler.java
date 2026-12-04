@@ -3,12 +3,15 @@ package com.aincrad.paper.command;
 import com.aincrad.paper.economy.Col;
 import com.aincrad.paper.economy.EconomyManager;
 import com.aincrad.paper.items.ItemDefs;
+import com.aincrad.paper.progression.ProgressionManager;
 import com.aincrad.paper.skills.ShopBuyback;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
@@ -56,15 +59,18 @@ public class ShopCommandHandler implements CommandExecutor {
                     break;
                 }
                 player.sendMessage("§e" + def.id() + " §7- " + def.name()
-                        + " §a" + priceOf(def) + " Col §7(lv" + def.levelReq() + ")");
+                        + " §a" + priceOf(def) + " Col §7(lv" + def.levelReq() + ")"
+                        + (ItemDefs.predecessor(id) == null ? ""
+                                : " §7Requires: §f" + ItemDefs.predecessorName(id)));
             }
-            player.sendMessage("§7/shop buy <id> [amt] §8| §7/shop sell [id]");
+            player.sendMessage("§7/shop buy <id> [amt] §8| §7/shop sell [id] §8| §7/shop upgrade");
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "buy" -> buy(player, args);
             case "sell" -> sell(player, args);
-            default -> player.sendMessage("§c/shop <list|buy|sell>");
+            case "upgrade" -> upgradeArmour(player);
+            default -> player.sendMessage("§c/shop <list|buy|sell|upgrade>");
         }
         return true;
     }
@@ -92,6 +98,14 @@ public class ShopCommandHandler implements CommandExecutor {
             player.sendMessage("§cRequires level " + def.levelReq());
             return;
         }
+        // Previous-tier gate: the ladder in ItemDefs decides what must be owned first.
+        String gate = ItemDefs.predecessor(def.id());
+        if (gate != null && !ItemDefs.ownsPurchased(player, gate)) {
+            player.sendMessage("§cYou must own " + ItemDefs.predecessorName(def.id())
+                    + " before buying " + def.name() + ".");
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
+            return;
+        }
         if (def.slot() == ItemDefs.Slot.ACCESSORY) amount = 1; // unique trinkets, never stacked
         long total = priceOf(def) * amount;
         ShopBuyback.Sale sale = ShopBuyback.get(player, def.id());
@@ -111,6 +125,107 @@ public class ShopCommandHandler implements CommandExecutor {
         give(player, stack);
         player.sendMessage("§aBought " + amount + "x " + def.name() + " for " + total + " Col"
                 + (sale != null ? " §7(buyback)" : ""));
+    }
+
+    // ----------------------------------------------------------------------
+    // Armour upgrade path: convert the piece you WEAR (or hold) into the next
+    // rung of its ItemDefs chain. The old piece is consumed and you pay only
+    // the price difference (floor 25 Col), instead of buying a new set.
+    // ----------------------------------------------------------------------
+
+    private static final EquipmentSlot[] ARMOUR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
+    private static boolean isArmour(ItemDefs.Def def) {
+        return switch (def.slot()) {
+            case HEAD, CHEST, LEGS, FEET -> true;
+            default -> false;
+        };
+    }
+
+    /** Difference between successor and current price, floored so upgrades always cost something. */
+    public static long upgradeCost(ItemDefs.Def from, ItemDefs.Def to) {
+        return Math.max(25L, priceOf(to) - priceOf(from));
+    }
+
+    /**
+     * The armour def an upgrade would act on: the first worn piece scanning
+     * head → chest → legs → feet, else the held item when it is an armour def
+     * (null if neither). Worn-first matches {@link #upgradeArmour(Player)} exactly.
+     */
+    public static ItemDefs.Def upgradeSource(Player player) {
+        for (EquipmentSlot slot : ARMOUR_SLOTS) {
+            ItemDefs.Def def = ItemDefs.resolve(player.getInventory().getItem(slot));
+            if (def != null && isArmour(def)) return def;
+        }
+        ItemDefs.Def hand = ItemDefs.resolve(player.getInventory().getItemInMainHand());
+        return hand != null && isArmour(hand) ? hand : null;
+    }
+
+    /** Full upgrade path shared by /shop upgrade and the ShopGui armour button. */
+    public static void upgradeArmour(Player player) {
+        ItemDefs.Def current = null;
+        EquipmentSlot worn = null;
+        for (EquipmentSlot slot : ARMOUR_SLOTS) {
+            ItemDefs.Def def = ItemDefs.resolve(player.getInventory().getItem(slot));
+            if (def != null && isArmour(def)) {
+                current = def;
+                worn = slot;
+                break;
+            }
+        }
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        ItemDefs.Def handDef = ItemDefs.resolve(hand);
+        if (current == null && handDef != null && isArmour(handDef)) current = handDef;
+        if (current == null) {
+            deny(player, "Wear or hold an Aincrad armour piece to upgrade it.");
+            return;
+        }
+        String nextId = ItemDefs.successor(current.id());
+        if (nextId == null) {
+            deny(player, current.name() + " is already the top tier of its chain.");
+            return;
+        }
+        ItemDefs.Def next = ItemDefs.get(nextId);
+        int level = ProgressionManager.getInstance().getProgression(player.getUniqueId()).getLevel();
+        if (level < next.levelReq()) {
+            deny(player, next.name() + " requires level " + next.levelReq()
+                    + " (you are level " + level + ").");
+            return;
+        }
+        long cost = upgradeCost(current, next);
+        try {
+            EconomyManager.getInstance().withdraw(player.getUniqueId(), new Col(cost), "shop upgrade");
+        } catch (IllegalStateException e) {
+            deny(player, "Not enough Col: need " + cost + " to upgrade "
+                    + current.name() + " to " + next.name() + ".");
+            return;
+        }
+        // ItemDefs.create + markPurchased is exactly how shop buys stamp items — the
+        // upgraded piece must carry KEY_ITEM and KEY_PURCHASED like a bought one.
+        ItemStack fresh = ItemDefs.create(nextId, 1);
+        ItemDefs.markPurchased(fresh);
+        if (worn != null) {
+            player.getInventory().setItem(worn, fresh); // old piece consumed in place
+        } else {
+            hand = player.getInventory().getItemInMainHand();
+            if (hand != null && ItemDefs.resolve(hand) == current && hand.getAmount() > 1) {
+                hand.setAmount(hand.getAmount() - 1); // consume one, upgrade lands in inventory
+                for (ItemStack rest : player.getInventory().addItem(fresh).values())
+                    player.getWorld().dropItemNaturally(player.getLocation(), rest);
+            } else {
+                player.getInventory().setItemInMainHand(fresh);
+            }
+        }
+        player.sendMessage("§aUpgraded §f" + current.name() + " §a→ §f" + next.name()
+                + " §afor §6" + cost + " Col");
+        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
+    }
+
+    /** Deny idiom copied from AccessoryGui: §c message + villager-no. */
+    private static void deny(Player player, String message) {
+        player.sendMessage("§c" + message);
+        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
     }
 
     private void sell(Player player, String[] args) {

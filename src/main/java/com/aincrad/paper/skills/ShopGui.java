@@ -50,6 +50,8 @@ public final class ShopGui implements InventoryHolder {
 
     private static final int SIZE = 54;
     private static final int PAGE = 45;
+    /** Toolbar slot next to "Sell held item" — armour category only. */
+    private static final int UPGRADE_SLOT = 48;
     private static final List<ItemDefs.Def> CATALOG = new ArrayList<>();
 
     static {
@@ -114,6 +116,13 @@ public final class ShopGui implements InventoryHolder {
             long price = ShopCommandHandler.priceOf(def);
             List<Component> lore = new ArrayList<>();
             lore.add(Component.text("§7Level req: §f" + def.levelReq()));
+            String gate = ItemDefs.predecessor(def.id());
+            if (gate != null) {
+                boolean owned = ItemDefs.ownsPurchased(player, gate);
+                lore.add(Component.text("§7Requires: " + (owned ? "§a" : "§c")
+                        + ItemDefs.predecessorName(def.id())
+                        + (owned ? " (owned)" : " (not owned)")));
+            }
             if (def.damage() > 0) lore.add(Component.text("§7Damage: §f" + def.damage()));
             if (def.defense() > 0) lore.add(Component.text("§7Defense: §f" + def.defense()));
             if (def.slot() == ItemDefs.Slot.ACCESSORY) {
@@ -156,10 +165,36 @@ public final class ShopGui implements InventoryHolder {
                 Component.text("§eSell held item"),
                 List.of(Component.text("§7Sell the Aincrad item in your main hand at half price"),
                         Component.text("§7Click inventory items to sell stacks"))));
+        if (category == Category.ARMOUR) renderUpgradeButton();
         ItemStack pane = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
         for (int s = 45; s < SIZE; s++) {
             if (inventory.getItem(s) == null) inventory.setItem(s, pane);
         }
+    }
+
+    /** Armour-tab shortcut running the same ShopCommandHandler.upgradeArmour path as /shop upgrade. */
+    private void renderUpgradeButton() {
+        List<Component> l = new ArrayList<>();
+        l.add(Component.text("§7Turn the armour you wear (or hold)"));
+        l.add(Component.text("§7into the next tier of its chain."));
+        l.add(Component.text("§7The old piece is consumed — you pay"));
+        l.add(Component.text("§7only the price difference."));
+        ItemDefs.Def src = ShopCommandHandler.upgradeSource(player);
+        if (src == null) {
+            l.add(Component.text("§7Nothing Aincrad-armoured equipped."));
+        } else {
+            String nextId = ItemDefs.successor(src.id());
+            if (nextId == null) {
+                l.add(Component.text("§f" + src.name() + " §7is already the top tier."));
+            } else {
+                ItemDefs.Def next = ItemDefs.get(nextId);
+                l.add(Component.text("§f" + src.name() + " §7→ §f" + next.name()
+                        + " §6" + Col.format(ShopCommandHandler.upgradeCost(src, next)) + " Col"));
+            }
+        }
+        l.add(Component.text("§eClick to upgrade"));
+        inventory.setItem(UPGRADE_SLOT, icon(new ItemStack(Material.ANVIL),
+                Component.text("§eUpgrade equipped armour"), l));
     }
 
     private static ItemStack icon(ItemStack base, Component name, List<Component> lore) {
@@ -176,6 +211,14 @@ public final class ShopGui implements InventoryHolder {
         if (level < def.levelReq()) {
             player.sendMessage("§c" + def.name() + " requires level §f" + def.levelReq()
                     + " §c(you are level " + level + ").");
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
+            return;
+        }
+        // Previous-tier gate (same ItemDefs ladder as /shop buy).
+        String gate = ItemDefs.predecessor(def.id());
+        if (gate != null && !ItemDefs.ownsPurchased(player, gate)) {
+            player.sendMessage("§cYou must own " + ItemDefs.predecessorName(def.id())
+                    + " before buying " + def.name() + ".");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
             return;
         }
@@ -288,6 +331,11 @@ public final class ShopGui implements InventoryHolder {
                 ItemStack hand = gui.player.getInventory().getItemInMainHand();
                 if (ItemDefs.resolve(hand) != null) gui.sellStack(hand);
                 else gui.player.sendMessage("§cHold an Aincrad item to sell.");
+                return;
+            }
+            if (slot == UPGRADE_SLOT && gui.category == ShopGui.Category.ARMOUR) {
+                ShopCommandHandler.upgradeArmour(gui.player);
+                gui.render();
                 return;
             }
             if (slot < PAGE) {
