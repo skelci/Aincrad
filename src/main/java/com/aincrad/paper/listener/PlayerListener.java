@@ -247,8 +247,13 @@ public class PlayerListener implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        com.aincrad.paper.skills.PaperSkillService.forget(event.getPlayer().getUniqueId());
         var player = event.getPlayer();
+        var service = plugin.getSkillService();
+        if (service != null) service.saveAll();
+        com.aincrad.paper.skills.PaperSkillService.forget(player.getUniqueId());
+        com.aincrad.paper.progression.ProgressionPersistence.saveAll();
+        com.aincrad.paper.quest.QuestManager.getInstance().saveAll();
+        plugin.saveEconomy();
         // Save guild data
         GuildManager.getInstance(plugin.getDataStore()).saveAll();
         // Clear player list name

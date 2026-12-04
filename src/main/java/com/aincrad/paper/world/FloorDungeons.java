@@ -206,7 +206,7 @@ public final class FloorDungeons implements Listener {
             var w = p.getWorld();
             String wn = w.getName();
             boolean floor1 = wn.equals("floor_1") || wn.endsWith("_floor_1") || wn.endsWith(":floor_1");
-            if (!floor1 || p.getY() > 61) {
+            if (!floor1) {
                 continue;
             }
             for (int i = 0; i < POINTS.size(); i++) {
@@ -264,6 +264,10 @@ public final class FloorDungeons implements Listener {
 
     /** A site is cleared only when the ledger and every loaded mob agree. */
     private boolean cleared(World w, int idx) {
+        if (!w.getPersistentDataContainer().has(aliveKey(idx),
+                org.bukkit.persistence.PersistentDataType.INTEGER)) {
+            return false;
+        }
         Point p = POINTS.get(idx);
         return aliveStored(w, idx) <= 0
                 && mobs.countRegularDungeonMobsNear(w, p.x(), p.z(), 260) == 0;
@@ -304,6 +308,7 @@ public final class FloorDungeons implements Listener {
             return true;
         }
         if (!cleared(w, idx)) return false;
+        if (mobs.countSurfaceDungeonMobsNear(w, p.x(), p.z(), 60) > 0) return false;
         Location anchor = bossAnchors.get(idx);
         if (anchor == null) return false;
         String name = BOSS_NAMES[idx];
@@ -324,9 +329,13 @@ public final class FloorDungeons implements Listener {
         w.getPersistentDataContainer().remove(bossSpawnedKey(idx));
         bossAnchors.remove(idx);
         Point pt = POINTS.get(idx);
-        if (mobs != null) mobs.purgeDungeonMobsNear(w, pt.x(), pt.z(), 260);
+        if (mobs != null) {
+            mobs.purgeDungeonMobsNear(w, pt.x(), pt.z(), 260);
+            mobs.purgeSurfaceDungeonMobsNear(w, pt.x(), pt.z(), 60);
+        }
         setAlive(w, idx, 0);
         stockSite(w, idx);
+        stockExterior(w, pt, idx);
         int refilled = refreshChests(w, idx, false);
         plugin.getLogger().info("Restocked " + NAMES[idx] + ", " + refilled + " chests re-looted");
     }
@@ -356,6 +365,9 @@ public final class FloorDungeons implements Listener {
 
         // No regular room mobs left: if the site has a boss anchor, open the
         // boss gate instead of restocking the dungeon.
+        // Exterior guards hold the site: no room mobs (and no boss) until they are dead.
+        if (mobs.countSurfaceDungeonMobsNear(w, pt.x(), pt.z(), 60) > 0) return true;
+
         if (bossAnchors.containsKey(idx) && spawnBossForSite(w, idx)) {
             return true;
         }
@@ -814,14 +826,11 @@ public final class FloorDungeons implements Listener {
             return;
         }
 
-        int base = 128;
+        int base = 0;
         w.getPersistentDataContainer().remove(
                 new org.bukkit.NamespacedKey(plugin, "dungeon_chests_v1_" + idx));
         recordingSite = idx;
-        for (int dx = -7; dx <= 7; dx++)
-            for (int dz = -7; dz <= 7; dz++)
-                base = Math.min(base, w.getHighestBlockYAt(ex + dx, ez + dz));
-        base = Math.max(base, 60);
+        base = Math.max(base, Math.max(60, w.getHighestBlockYAt(ex, ez)));
 
         levelHutArea(w, ex, ez, base);
         hut(w, ex, ez, base, idx);
@@ -1273,8 +1282,8 @@ public final class FloorDungeons implements Listener {
     }
 
     private void levelHutArea(World w, int cx, int cz, int base) {
-        for (int dx = -5; dx <= 5; dx++)
-            for (int dz = -5; dz <= 5; dz++) {
+        for (int dx = -7; dx <= 7; dx++)
+            for (int dz = -7; dz <= 7; dz++) {
                 int y = w.getHighestBlockYAt(cx + dx, cz + dz);
                 for (int yy = base + 1; yy <= Math.min(y, base + 16); yy++)
                     set(w, cx + dx, yy, cz + dz, Material.AIR);

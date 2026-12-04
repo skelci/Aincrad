@@ -87,7 +87,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         qm.setMaxActiveQuests(3);
         qm.loadQuests();
         com.aincrad.paper.guild.GuildManager.getInstance(getDataStore()).loadAll();
-        getServer().getScheduler().runTaskTimer(this, qm::saveAll, 6000L, 6000L);
+        getServer().getScheduler().runTaskTimer(this, qm::saveAll, 1200L, 1200L);
         getServer().getScheduler().runTaskTimer(this, qm::tickResets, 1200L, 6000L);
         com.aincrad.paper.world.TownNpcs.register(this);
         com.aincrad.paper.quest.QuestWidget.register(this);
@@ -504,6 +504,10 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
 
     public com.aincrad.paper.world.FloorDungeons getFloorDungeons() { return floorDungeons; }
     public com.aincrad.paper.skills.PaperSkillService getSkillService() { return skillService; }
+
+    public void saveEconomy() {
+        if (economyPersistence != null) economyPersistence.save();
+    }
     private com.aincrad.paper.world.FloorBoss floorBoss;
     private com.aincrad.paper.economy.EconomyPersistence economyPersistence;
 
