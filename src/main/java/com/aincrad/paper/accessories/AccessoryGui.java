@@ -95,7 +95,7 @@ public final class AccessoryGui implements InventoryHolder {
                         + " §eWorn: §f" + AccessoryManager.equippedSnapshot(player.getUniqueId()).size()
                         + "§7/" + AccessoryManager.EQUIP_SLOTS),
                 List.of(Component.text("§7Shift-click an accessory in your inventory"),
-                        Component.text("§7to store it here"))));
+                        Component.text("§7to wear it (or store it once all 6 are full)"))));
     }
 
     private void deny(String message) {
@@ -153,7 +153,7 @@ public final class AccessoryGui implements InventoryHolder {
         if (def == null) return;
         if (!event.isShiftClick()) {
             if (def.slot() == ItemDefs.Slot.ACCESSORY) {
-                deny("Use §f/accessories §cshift-click to store accessories.");
+                deny("Use §f/accessories §cshift-click to wear or store accessories.");
             }
             return;
         }
@@ -163,15 +163,34 @@ public final class AccessoryGui implements InventoryHolder {
         }
         ItemStack copy = cur.clone();
         copy.setAmount(1);
-        String err = AccessoryManager.store(player, copy);
+        // Shift-click means "put it on": the six dedicated slots first, storage only as fallback.
+        String err = AccessoryManager.equip(player, copy);
+        if (err == null) {
+            consumeOne(event);
+            player.sendMessage("§aWearing §f" + ItemDefs.fancy(def.id()) + "§a.");
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
+            render();
+            return;
+        }
+        err = AccessoryManager.store(player, copy);
         if (err != null) {
             deny(err);
             return;
         }
-        if (cur.getAmount() <= 1) event.setCurrentItem(null);
-        else cur.setAmount(cur.getAmount() - 1);
+        consumeOne(event);
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.7f, 1.2f);
         render();
+    }
+
+    /** Remove exactly one item from the slot that was clicked (the event is already cancelled). */
+    private void consumeOne(InventoryClickEvent event) {
+        ItemStack cur = event.getCurrentItem();
+        if (cur == null) return;
+        if (cur.getAmount() <= 1) event.setCurrentItem(null);
+        else {
+            cur.setAmount(cur.getAmount() - 1);
+            event.setCurrentItem(cur);
+        }
     }
 
     private static ItemStack icon(ItemStack base, Component name, List<Component> lore) {
@@ -185,9 +204,21 @@ public final class AccessoryGui implements InventoryHolder {
     /** All interaction is cancelled; movement happens only in the handlers above. */
     private static final class G implements Listener {
 
+        /** Temporary: Berzi reported accessories landing on filler slots, so log the raw click
+            routing until it is reproduced and closed. */
+        static final boolean DEBUG_CLICKS = true;
+
         @EventHandler
         public void onClick(InventoryClickEvent event) {
             if (!(event.getInventory().getHolder(false) instanceof AccessoryGui gui)) return;
+            if (DEBUG_CLICKS && event.getWhoClicked() instanceof Player dbg) {
+                ItemStack cur = event.getCurrentItem();
+                org.bukkit.Bukkit.getLogger().info("[Aincrad][acc] player=" + dbg.getName()
+                        + " topClick=" + (event.getClickedInventory() == event.getInventory())
+                        + " slot=" + event.getSlot() + " raw=" + event.getRawSlot()
+                        + " action=" + event.getAction() + " click=" + event.getClick()
+                        + " item=" + (cur == null ? "air" : cur.getType()));
+            }
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof Player p) || !p.equals(gui.player)) return;
             if (event.getClickedInventory() == null) return;
