@@ -149,12 +149,22 @@ public final class ProgressionManager {
     }
 
     /**
-     * Vitality's share of the max-health modifier — the exact expression {@link #syncStats}
-     * applies. Read-only helper so the stats GUI can attribute health per source without
-     * duplicating the formula.
+     * Vitality is a PERCENT multiplier, not a flat bonus: 3 % of the whole health pool per point.
+     * It is applied as ADD_SCALAR in syncStats, so it multiplies vanilla base + level growth +
+     * equipment + accessories instead of being computed from level alone. 3 % reproduces the old
+     * flat curve (0.6 * threatScale(level) per point) exactly when nothing else adds HP, because
+     * the pool at that point is 20 * threatScale(level).
      */
-    public static double vitalityHealthBonus(int level, int vitalityPoints) {
-        return vitalityPoints <= 0 ? 0.0 : 0.6 * threatScale(level) * vitalityPoints;
+    public static double vitalityHealthPercent(int vitalityPoints) {
+        return vitalityPoints <= 0 ? 0.0 : 0.03 * vitalityPoints;
+    }
+
+    /** HP the VITALITY multiplier currently contributes, derived from the live attribute value. */
+    public static double healthFromVitality(org.bukkit.entity.Player player, int vitalityPoints) {
+        double pct = vitalityHealthPercent(vitalityPoints);
+        Double max = currentMaxHealth(player);
+        if (max == null || pct <= 0.0) return 0.0;
+        return max - (max / (1.0 + pct));
     }
 
     private static org.bukkit.attribute.AttributeInstance healthInstance(
@@ -178,20 +188,32 @@ public final class ProgressionManager {
 
     private static final java.util.UUID HP_MOD_ID =
             java.util.UUID.fromString("0a1ac000-0000-4000-8000-000000000001");
+    private static final java.util.UUID HP_VIT_MOD_ID =
+            java.util.UUID.fromString("0a1ac000-0000-4000-8000-000000000002");
 
     public void syncStats(org.bukkit.entity.Player player) {
         int level = getProgression(player.getUniqueId()).getLevel();
         org.bukkit.attribute.AttributeInstance instance = healthInstance(player);
         if (instance == null) return;
-        for (var m : instance.getModifiers())
-            if (HP_MOD_ID.equals(m.getUniqueId())) instance.removeModifier(m);
+        for (var m : instance.getModifiers()) {
+            if (HP_MOD_ID.equals(m.getUniqueId()) || HP_VIT_MOD_ID.equals(m.getUniqueId()))
+                instance.removeModifier(m);
+        }
+        // Flat sources first (level growth; equipment and accessories add their own flat modifiers),
+        // then Vitality as a percentage of the whole pool — multipliers last, per Berzi.
         double bonus = bonusHealth(level);
-        int vit = getProgression(player.getUniqueId()).allocated(PlayerProgression.Stat.VITALITY);
-        if (vit > 0) bonus += vitalityHealthBonus(level, vit);
         if (bonus > 0) {
             instance.addModifier(new org.bukkit.attribute.AttributeModifier(
                     HP_MOD_ID, "aincrad:level_health", bonus,
                     org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER,
+                    org.bukkit.inventory.EquipmentSlotGroup.ANY));
+        }
+        int vit = getProgression(player.getUniqueId()).allocated(PlayerProgression.Stat.VITALITY);
+        double pct = vitalityHealthPercent(vit);
+        if (pct > 0) {
+            instance.addModifier(new org.bukkit.attribute.AttributeModifier(
+                    HP_VIT_MOD_ID, "aincrad:vitality_health", pct,
+                    org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR,
                     org.bukkit.inventory.EquipmentSlotGroup.ANY));
         }
         PassiveSkills.syncSpeed(player);

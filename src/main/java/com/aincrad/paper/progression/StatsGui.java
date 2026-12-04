@@ -97,24 +97,25 @@ public final class StatsGui implements InventoryHolder {
     private ItemStack maxHealthItem(PlayerProgression prog, int lvl, Double maxHp) {
         List<Component> lore = new ArrayList<>();
         double lvlBonus = ProgressionManager.bonusHealth(lvl);
-        double vitBonus = ProgressionManager.vitalityHealthBonus(
-                lvl, prog.allocated(PlayerProgression.Stat.VITALITY));
+        int vitPts = prog.allocated(PlayerProgression.Stat.VITALITY);
+        double vitPct = ProgressionManager.vitalityHealthPercent(vitPts);
+        double vitBonus = ProgressionManager.healthFromVitality(player, vitPts);
         double accBonus = com.aincrad.paper.accessories.AccessoryManager
                 .healthBonus(player.getUniqueId());
         if (maxHp != null) {
             // Anything the modifier math above does not explain is other plugins/vanilla
             // equipment bonuses — labelled honestly instead of silently dropped.
-            double other = maxHp - 20.0 - lvlBonus - vitBonus - accBonus;
+            double beforeMultiplier = vitPct > 0 ? maxHp / (1.0 + vitPct) : maxHp;
+            double other = beforeMultiplier - 20.0 - lvlBonus - accBonus;
             lore.add(line("§7Vanilla base: §f20.0"));
             if (Math.abs(other) > 0.001) {
                 lore.add(line("§7External (other plugins/equipment): §f"
                         + (other >= 0 ? "+" : "") + f(other, 1)));
             }
             lore.add(line("§7Level " + lvl + ": §f+" + f(lvlBonus, 1)));
-            lore.add(line("§7Attributes (VIT "
-                    + prog.allocated(PlayerProgression.Stat.VITALITY) + "): §f+"
-                    + f(vitBonus, 1)));
             lore.add(line("§7Accessories: §f+" + f(accBonus, 1)));
+            lore.add(line("§7Attributes (VIT " + vitPts + "): §f+" + f(100.0 * vitPct, 0)
+                    + "% §8(applied to the whole pool) §f→ +" + f(vitBonus, 1)));
             lore.add(line("§aTotal: §f" + f(maxHp, 1)));
             lore.add(line("§7Current: §f" + f(player.getHealth(), 1) + " §7HP"));
         } else {
@@ -208,12 +209,13 @@ public final class StatsGui implements InventoryHolder {
         double acc = com.aincrad.paper.accessories.AccessoryManager
                 .manaBonus(player.getUniqueId());
         double max = PaperSkillService.maxMana(player);
+        double spiritGain = (fromLevel + acc) * (mult - 1.0);
         List<Component> lore = new ArrayList<>();
         lore.add(line("§7Base: §f100"));
         lore.add(line("§7Level " + lvl + ": §f+" + f(fromLevel - 100.0, 1)));
-        lore.add(line("§7Attributes (SPIRIT " + spi + "): §f+" + f(4.0 * spi, 0)
-                + "% §8(×" + f(mult, 2) + ")"));
         lore.add(line("§7Accessories: §f+" + f(acc, 0)));
+        lore.add(line("§7Attributes (SPIRIT " + spi + "): §f+" + f(100.0 * (mult - 1.0), 0)
+                + "% §8(×" + f(mult, 2) + " on the whole pool) §f→ +" + f(spiritGain, 0)));
         lore.add(line("§bTotal: §f" + f(max, 0)));
         lore.add(line("§7Current: §f" + f(PaperSkillService.mana(player), 0) + " MP"));
         return icon(new ItemStack(Material.LAPIS_LAZULI),
