@@ -334,7 +334,8 @@ public final class FloorDungeons implements Listener {
             mobs.purgeSurfaceDungeonMobsNear(w, pt.x(), pt.z(), 60);
         }
         setAlive(w, idx, 0);
-        stockSite(w, idx);
+        // Staged respawn: only the exterior guards come back here. The rooms are stocked by the
+        // entry path once those guards are dead, and the boss only once the rooms are empty.
         stockExterior(w, pt, idx);
         int refilled = refreshChests(w, idx, false);
         plugin.getLogger().info("Restocked " + NAMES[idx] + ", " + refilled + " chests re-looted");
@@ -659,17 +660,13 @@ public final class FloorDungeons implements Listener {
         }
     }
 
-    /** Stock every site without waiting for a player to enter. */
+    /** Arm every site for a fresh run: exterior guards only, rooms are stocked on entry. */
     public void stockAll() {
         for (int i = 0; i < POINTS.size(); i++) {
             Point p = POINTS.get(i);
             World w = floorWorld(p.floor());
             if (w == null) continue;
             try {
-                boolean ok = stockSite(w, i);
-                if (!ok) {
-                    plugin.getLogger().warning("[Aincrad] Could not stock dungeon: " + NAMES[i]);
-                }
                 computeBossAnchor(w, p, i);
                 if (mobs != null) mobs.purgeSurfaceDungeonMobsNear(w, p.x(), p.z(), 60);
                 stockExterior(w, p, i);
