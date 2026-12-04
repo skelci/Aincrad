@@ -24,7 +24,7 @@ import org.bukkit.potion.PotionEffectType;
 public class PlayerListener implements Listener {
 
     private final AincradPaperPlugin plugin;
-    private static final double CRYSTAL_MP_COST = 10.0;
+    private static final double CRYSTAL_MP_COST = 5.0;
 
     public PlayerListener(AincradPaperPlugin plugin) {
         this.plugin = plugin;
@@ -50,6 +50,8 @@ public class PlayerListener implements Listener {
         var player = event.getPlayer();
         ProgressionManager.getInstance().getProgression(player.getUniqueId());
         ProgressionManager.getInstance().syncActionBar(player);
+        // Re-apply equipped accessory HP/speed modifiers (attack/def/MP are read live).
+        com.aincrad.paper.accessories.AccessoryManager.applyStats(player);
         com.aincrad.paper.progression.StaminaService.ensure(player);
         com.aincrad.paper.items.ItemCommands.grantStarterKitIfNew(player);
         migrateTeleportCrystals(player);

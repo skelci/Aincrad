@@ -35,11 +35,26 @@ public final class ItemDefs {
         }
     }
 
-    public enum Slot { HAND, HEAD, CHEST, LEGS, FEET, OTHER }
+    public enum Slot { HAND, HEAD, CHEST, LEGS, FEET, OTHER, ACCESSORY }
 
     public record Def(String id, String name, Material material, Slot slot, double damage, double defense,
                       int levelReq, Rarity rarity) {
     }
+
+    /** Stats an accessory can boost — every one of these is really applied by the engine. */
+    public enum AccessoryStat { ATTACK, DEFENSE, HEALTH, SPEED, MANA }
+
+    public record AccessoryBoost(AccessoryStat stat, double value) {
+    }
+
+    /**
+     * Boost applied per full rarity multiplier, per stat: +6% attack, +4 defense, +10 max HP,
+     * +0.01 move speed (vanilla base is 0.1), +40 max MP. All accessory numbers derive from
+     * {@code Rarity.multiplier} — no hand-tuned one-offs — so rarer is always strictly better.
+     * A secondary boost is applied at 50% strength.
+     */
+    private static final double[] BOOST_UNIT = {6.0, 4.0, 10.0, 0.01, 40.0};
+    private static final Map<String, List<AccessoryBoost>> ACCESSORY_BOOSTS = new HashMap<>();
 
     public static final NamespacedKey KEY_ITEM = new NamespacedKey("aincrad", "item");
     public static final NamespacedKey KEY_PURCHASED = new NamespacedKey("aincrad", "shop_purchased");
@@ -52,6 +67,20 @@ public final class ItemDefs {
     private static void add(String id, String name, Material material, Slot slot, double damage, double defense,
                             int levelReq, Rarity rarity) {
         DEFS.put(id, new Def(id, name, material, slot, damage, defense, levelReq, rarity));
+    }
+
+    /** Accessory boosts derive strictly from the rarity multiplier (primary + half-strength secondary). */
+    private static void addAccessory(String id, String name, Material material, int levelReq, Rarity rarity,
+                                     AccessoryStat primary, AccessoryStat secondary) {
+        add(id, name, material, Slot.ACCESSORY, 0, 0, levelReq, rarity);
+        ACCESSORY_BOOSTS.put(id, List.of(
+                new AccessoryBoost(primary, roundBoost(BOOST_UNIT[primary.ordinal()] * rarity.multiplier)),
+                new AccessoryBoost(secondary,
+                        roundBoost(BOOST_UNIT[secondary.ordinal()] * rarity.multiplier * 0.5))));
+    }
+
+    private static double roundBoost(double v) {
+        return Math.round(v * 1000.0) / 1000.0;
     }
 
     static {
@@ -98,10 +127,86 @@ public final class ItemDefs {
         add("teleport_crystal", "Teleport Crystal", Material.AMETHYST_SHARD, Slot.OTHER, 0, 0, 6, Rarity.RARE);
         add("poison_crystal", "Poison Immunity Crystal", Material.EMERALD, Slot.OTHER, 0, 0, 3, Rarity.RARE);
         add("fire_crystal", "Fire Immunity Crystal", Material.BLAZE_ROD, Slot.OTHER, 0, 0, 10, Rarity.RARE);
+        add("xp_crystal", "Experience Crystal", Material.EXPERIENCE_BOTTLE, Slot.OTHER, 0, 0, 20, Rarity.MYTHIC);
+
+        // Accessories — worn from the accessory bag (/accessories), never the vanilla armor
+        // slots. Two per rarity tier; numbers are rarity.multiplier × BOOST_UNIT (see addAccessory).
+        addAccessory("copper_band", "Copper Band", Material.COPPER_INGOT, 1, Rarity.COMMON,
+                AccessoryStat.HEALTH, AccessoryStat.DEFENSE);
+        addAccessory("bone_charm", "Bone Charm", Material.BONE, 2, Rarity.COMMON,
+                AccessoryStat.DEFENSE, AccessoryStat.SPEED);
+        addAccessory("quartz_signet", "Quartz Signet", Material.QUARTZ, 8, Rarity.UNCOMMON,
+                AccessoryStat.ATTACK, AccessoryStat.HEALTH);
+        addAccessory("gilded_talisman", "Gilded Talisman", Material.GOLD_NUGGET, 9, Rarity.UNCOMMON,
+                AccessoryStat.SPEED, AccessoryStat.MANA);
+        addAccessory("lapis_pendant", "Lapis Pendant", Material.LAPIS_LAZULI, 14, Rarity.RARE,
+                AccessoryStat.MANA, AccessoryStat.ATTACK);
+        addAccessory("iron_brooch", "Iron Brooch", Material.IRON_NUGGET, 15, Rarity.RARE,
+                AccessoryStat.DEFENSE, AccessoryStat.HEALTH);
+        addAccessory("wayfinders_compass", "Wayfinder's Compass", Material.COMPASS, 18, Rarity.EPIC,
+                AccessoryStat.SPEED, AccessoryStat.DEFENSE);
+        addAccessory("diamond_signet", "Diamond Signet", Material.DIAMOND, 19, Rarity.EPIC,
+                AccessoryStat.ATTACK, AccessoryStat.MANA);
+        addAccessory("heart_pendant", "Heart of the Abyss", Material.HEART_OF_THE_SEA, 24, Rarity.LEGENDARY,
+                AccessoryStat.HEALTH, AccessoryStat.SPEED);
+        addAccessory("nautilus_talisman", "Nautilus Talisman", Material.NAUTILUS_SHELL, 25, Rarity.LEGENDARY,
+                AccessoryStat.DEFENSE, AccessoryStat.MANA);
+        addAccessory("dragonheart_charm", "Dragonheart Charm", Material.DRAGON_BREATH, 30, Rarity.MYTHIC,
+                AccessoryStat.MANA, AccessoryStat.HEALTH);
+        addAccessory("transcendent_sigil", "Sigil of the Transcendent", Material.NETHER_STAR, 32, Rarity.MYTHIC,
+                AccessoryStat.ATTACK, AccessoryStat.DEFENSE);
     }
 
     public static boolean isCrystal(String id) {
-        return "teleport_crystal".equals(id) || "poison_crystal".equals(id) || "fire_crystal".equals(id);
+        return "teleport_crystal".equals(id) || "poison_crystal".equals(id)
+                || "fire_crystal".equals(id) || "xp_crystal".equals(id);
+    }
+
+    /** True when a purchased item with this def id sits in the player's hotbar. */
+    public static boolean purchasedInHotbar(org.bukkit.entity.Player player, String id) {
+        for (int slot = 0; slot < 9; slot++) {
+            Def def = resolve(player.getInventory().getItem(slot));
+            if (def != null && def.id().equals(id) && isPurchased(player.getInventory().getItem(slot)))
+                return true;
+        }
+        return false;
+    }
+
+    /** Boosts granted when this accessory is equipped (empty for non-accessories). */
+    public static List<AccessoryBoost> boosts(String id) {
+        return ACCESSORY_BOOSTS.getOrDefault(id, List.of());
+    }
+
+    public static boolean isAccessory(String id) {
+        return ACCESSORY_BOOSTS.containsKey(id);
+    }
+
+    /**
+     * Relative worth of an accessory in "rarity units" (1.0 = one full primary boost), used to
+     * price accessories sanely: their Def damage/defense are 0 by design, boosts live elsewhere.
+     */
+    public static double accessoryPower(String id) {
+        double p = 0.0;
+        for (AccessoryBoost b : boosts(id)) p += b.value() / BOOST_UNIT[b.stat().ordinal()];
+        return p;
+    }
+
+    /** Display label for one boost, e.g. {@code Attack Power +7.8%} or {@code Move Speed +0.013}. */
+    public static String boostLabel(AccessoryBoost b) {
+        String v = trimNum(b.value());
+        return switch (b.stat()) {
+            case ATTACK -> "Attack Power +" + v + "%";
+            case DEFENSE -> "Defense +" + v;
+            case HEALTH -> "Max HP +" + v;
+            case SPEED -> "Move Speed +" + v;
+            case MANA -> "Max MP +" + v;
+        };
+    }
+
+    static String trimNum(double v) {
+        String s = String.format(Locale.ROOT, "%.3f", v);
+        if (s.contains(".")) s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+        return s;
     }
 
     private static final Map<String, Long> FOOD_PRICES = Map.of(
@@ -148,6 +253,9 @@ public final class ItemDefs {
     public static ItemStack create(String id, int count) {
         Def def = DEFS.get(id);
         if (def == null) return null;
+        // Accessories are unique trinkets — stacking them would let one slot wear twice,
+        // which the equip rules forbid anyway.
+        if (def.slot() == Slot.ACCESSORY) count = 1;
         ItemStack stack = new ItemStack(def.material(), Math.max(1, count));
         ItemMeta meta = stack.getItemMeta();
         if (meta == null) return stack;
@@ -166,17 +274,30 @@ public final class ItemDefs {
             lore.add(Component.text("Defense: " + fmt(def.defense()), NamedTextColor.GRAY)
                     .decoration(TextDecoration.ITALIC, false));
         }
+        if (def.slot() == Slot.ACCESSORY) {
+            meta.setMaxStackSize(1);
+            for (AccessoryBoost b : boosts(def.id())) {
+                lore.add(Component.text(boostLabel(b), NamedTextColor.GREEN)
+                        .decoration(TextDecoration.ITALIC, false));
+            }
+            lore.add(Component.text("Wear via /accessories (no duplicates)", NamedTextColor.DARK_GRAY)
+                    .decoration(TextDecoration.ITALIC, false));
+        }
         if (def.id().equals("teleport_crystal")) {
             lore.add(Component.text("Right-click: teleport to this floor's spawn (60 MP)", NamedTextColor.AQUA)
                     .decoration(TextDecoration.ITALIC, false));
         }
         if (def.id().equals("poison_crystal")) {
-            lore.add(Component.text("Hotbar: blocks poison and hunger; costs 10 MP per protection",
+            lore.add(Component.text("Hotbar: blocks poison and hunger; costs 5 MP per protection",
                     NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
         }
         if (def.id().equals("fire_crystal")) {
-            lore.add(Component.text("Hotbar: blocks fire and lava; costs 10 MP per protection",
+            lore.add(Component.text("Hotbar: blocks fire and lava; costs 5 MP per protection",
                     NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+        }
+        if (def.id().equals("xp_crystal")) {
+            lore.add(Component.text("Hotbar: +10% XP from every kill", NamedTextColor.LIGHT_PURPLE)
+                    .decoration(TextDecoration.ITALIC, false));
         }
         lore.add(Component.text("Requires Lv " + def.levelReq(), NamedTextColor.DARK_GRAY)
                 .decoration(TextDecoration.ITALIC, false));

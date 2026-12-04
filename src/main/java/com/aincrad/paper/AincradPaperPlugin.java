@@ -109,6 +109,14 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             }
             return true;
         });
+        registerCommand("accessories", (sender, command, label, args) -> {
+            if (sender instanceof org.bukkit.entity.Player p) {
+                com.aincrad.paper.accessories.AccessoryGui.open(p);
+            } else {
+                sender.sendMessage("Player only");
+            }
+            return true;
+        });
         registerCommand("attributes", (sender, command, label, args) -> {
             if (sender instanceof org.bukkit.entity.Player p) {
                 com.aincrad.paper.progression.AttributeGui.open(p);
@@ -137,6 +145,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
             sender.sendMessage("§e/playtime §7— total hours played on the server");
             sender.sendMessage("§e/shop §7— buy gear/food; §7shift-click own item inside to sell");
             sender.sendMessage("§e/attributes §7— spend stat points on Strength/Vitality/Agility/Spirit");
+            sender.sendMessage("§e/accessories §7— accessory bag: wear stat trinkets (one of each, rarer is better)");
             sender.sendMessage("§e/quests §7— quest book (accept / track / turn in)");
             sender.sendMessage("§7NPCs: §eMerchant §7(Market Hall), §eReceptionist §7(Guild Hall)");
             sender.sendMessage("§7Sidebar shows your active quest progress.");
@@ -241,6 +250,8 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         com.aincrad.paper.skills.SkillDriveGui.registerListener(this);
         com.aincrad.paper.progression.AttributeGui.registerListener(this);
         com.aincrad.paper.progression.StatsGui.registerListener(this);
+        com.aincrad.paper.accessories.AccessoryGui.registerListener(this);
+        com.aincrad.paper.accessories.AccessoryPersistence.wire(this);
         new com.aincrad.paper.mobs.MobFrenzy(this);
         com.aincrad.paper.hud.StatsSync.start(this);
         com.aincrad.paper.hud.SkillStateSync.start(this);

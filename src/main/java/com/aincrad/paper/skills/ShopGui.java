@@ -28,7 +28,8 @@ public final class ShopGui implements InventoryHolder {
         WEAPONS("Weapons", Material.IRON_SWORD),
         ARMOUR("Armour", Material.DIAMOND_CHESTPLATE),
         CRYSTALS("Crystals", Material.AMETHYST_SHARD),
-        FOOD("Food", Material.BREAD);
+        FOOD("Food", Material.BREAD),
+        ACCESSORIES("Accessories", Material.CLOCK);
 
         private final String label;
         private final Material icon;
@@ -65,6 +66,7 @@ public final class ShopGui implements InventoryHolder {
     }
 
     private static Category categoryOf(ItemDefs.Def def) {
+        if (def.slot() == ItemDefs.Slot.ACCESSORY) return Category.ACCESSORIES;
         if (ItemDefs.isCrystal(def.id())) return Category.CRYSTALS;
         if (ItemDefs.foodPrice(def.id()) != null) return Category.FOOD;
         if (def.damage() > 0) return Category.WEAPONS;
@@ -114,13 +116,23 @@ public final class ShopGui implements InventoryHolder {
             lore.add(Component.text("§7Level req: §f" + def.levelReq()));
             if (def.damage() > 0) lore.add(Component.text("§7Damage: §f" + def.damage()));
             if (def.defense() > 0) lore.add(Component.text("§7Defense: §f" + def.defense()));
+            if (def.slot() == ItemDefs.Slot.ACCESSORY) {
+                for (ItemDefs.AccessoryBoost b : ItemDefs.boosts(def.id())) {
+                    lore.add(Component.text("§a" + ItemDefs.boostLabel(b)));
+                }
+                lore.add(Component.text("§7Wear via §e/accessories §7— one of each, no duplicates"));
+            }
             lore.add(Component.text("§6" + Col.format(price) + " Col"));
             ShopBuyback.Sale sale = ShopBuyback.get(player, def.id());
             if (sale != null) {
                 lore.add(Component.text("§aBuyback: §f" + sale.remaining()
                         + " §afor §6" + Col.format(sale.unitPrice()) + " Col §7(60s)"));
             }
-            lore.add(Component.text("§eClick §7buy 1 §8| §eShift-click §7buy 5"));
+            if (def.slot() == ItemDefs.Slot.ACCESSORY) {
+                lore.add(Component.text("§eClick §7buy 1 §8(accessories never stack)"));
+            } else {
+                lore.add(Component.text("§eClick §7buy 1 §8| §eShift-click §7buy 5"));
+            }
             inventory.setItem(i, icon(ItemDefs.create(def.id(), 1),
                     Component.text("§f" + def.name()), lore));
         }
@@ -167,6 +179,7 @@ public final class ShopGui implements InventoryHolder {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
             return;
         }
+        if (def.slot() == ItemDefs.Slot.ACCESSORY) amount = 1; // unique trinkets, never stacked
         long total = ShopCommandHandler.priceOf(def) * amount;
         ShopBuyback.Sale sale = ShopBuyback.get(player, def.id());
         if (sale != null) {
@@ -241,6 +254,7 @@ public final class ShopGui implements InventoryHolder {
                     case 12 -> ShopGui.Category.ARMOUR;
                     case 14 -> ShopGui.Category.CRYSTALS;
                     case 16 -> ShopGui.Category.FOOD;
+                    case 22 -> ShopGui.Category.ACCESSORIES;
                     default -> null;
                 };
                 if (category != null && event.getWhoClicked() instanceof Player player) {

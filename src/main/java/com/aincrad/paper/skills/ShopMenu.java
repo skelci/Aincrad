@@ -17,7 +17,7 @@ public final class ShopMenu implements InventoryHolder {
 
     private static final int SIZE = 54;
     private static final int BALANCE_SLOT = 49;
-    private static final int[] CATEGORY_SLOTS = {10, 12, 14, 16};
+    private static final int[] CATEGORY_SLOTS = {10, 12, 14, 16, 22};
 
     private final Player player;
     private final Inventory inventory;

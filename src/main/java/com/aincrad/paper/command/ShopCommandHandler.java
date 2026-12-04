@@ -20,7 +20,12 @@ public class ShopCommandHandler implements CommandExecutor {
     public static long priceOf(ItemDefs.Def def) {
         Long food = ItemDefs.foodPrice(def.id());
         if (food != null) return food;
+        if ("xp_crystal".equals(def.id())) return 10000L;
         double base = def.damage() * 9 + def.defense() * 7 + 15;
+        if (def.slot() == ItemDefs.Slot.ACCESSORY) {
+            // Accessory Defs carry no damage/defense — price them off their boosts instead.
+            base += 30.0 * ItemDefs.accessoryPower(def.id());
+        }
         long v = (long) (base * def.rarity().multiplier * (1.0 + def.levelReq() * 0.18) / 5) * 5;
         return Math.max(25, v);
     }
@@ -87,6 +92,7 @@ public class ShopCommandHandler implements CommandExecutor {
             player.sendMessage("§cRequires level " + def.levelReq());
             return;
         }
+        if (def.slot() == ItemDefs.Slot.ACCESSORY) amount = 1; // unique trinkets, never stacked
         long total = priceOf(def) * amount;
         ShopBuyback.Sale sale = ShopBuyback.get(player, def.id());
         if (sale != null) {

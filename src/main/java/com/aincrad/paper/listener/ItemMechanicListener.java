@@ -46,7 +46,8 @@ public class ItemMechanicListener implements Listener {
         int level = com.aincrad.paper.progression.ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
         return com.aincrad.paper.progression.ProgressionManager.levelDefense(level)
-                + equipmentDefense(player);
+                + equipmentDefense(player)
+                + com.aincrad.paper.accessories.AccessoryManager.defenseBonus(player.getUniqueId());
     }
 
     /**
@@ -147,8 +148,10 @@ public class ItemMechanicListener implements Listener {
         int strAlloc = com.aincrad.paper.progression.ProgressionManager.getInstance()
                 .allocated(player.getUniqueId(),
                         com.aincrad.paper.progression.PlayerProgression.Stat.STRENGTH);
+        double accessoryAttack = com.aincrad.paper.accessories.AccessoryManager
+                .attackPercent(player.getUniqueId());
         double damage = base * mult * skillMult
-                * (100.0 + attackPowerPercent(lvl, strAlloc)) / 100.0;
+                * (100.0 + attackPowerPercent(lvl, strAlloc) + accessoryAttack) / 100.0;
         event.setDamage(damage);
 
         if (weapon != null) {

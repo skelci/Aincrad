@@ -157,7 +157,8 @@ public class PaperSkillService {
         double base = manaFromLevel(level);
         int spirit = ProgressionManager.getInstance().allocated(player.getUniqueId(),
                 com.aincrad.paper.progression.PlayerProgression.Stat.SPIRIT);
-        return base * spiritManaMultiplier(spirit);
+        return base * spiritManaMultiplier(spirit)
+                + com.aincrad.paper.accessories.AccessoryManager.manaBonus(player.getUniqueId());
     }
 
     /** Base + level component of the mana pool (no Spirit multiplier). */
@@ -446,6 +447,8 @@ public class PaperSkillService {
 
         int rank = state(player).rank(def.id());
         MANA.put(player.getUniqueId(), mp - cost);
+        action(player, "§b-" + (int) cost + " MP §8• §f" + def.name()
+                + " §8• §b" + (int) (mp - cost) + "/" + (int) maxMana(player) + " MP");
         player.swingMainHand();
         cds.put(def.id(), System.currentTimeMillis() + rankCooldownSec(def, rank) * 1000L);
         cast(player, def, rank);

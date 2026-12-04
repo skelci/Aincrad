@@ -62,6 +62,10 @@ public final class ProgressionManager {
         if (baseAmount < 0) throw new IllegalArgumentException("XP amount must be non-negative");
         PlayerProgression progression = getProgression(playerId);
         double multiplier = getXpMultiplier(progression.getNgPlusCount());
+        org.bukkit.entity.Player holder = org.bukkit.Bukkit.getPlayer(playerId);
+        if (holder != null && com.aincrad.paper.items.ItemDefs.purchasedInHotbar(holder, "xp_crystal")) {
+            multiplier *= 1.10;
+        }
         double adjustedAmount = baseAmount * multiplier;
         progression.addXp(adjustedAmount);
         int gained = processLevelUps(progression);

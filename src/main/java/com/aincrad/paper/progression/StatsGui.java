@@ -99,10 +99,12 @@ public final class StatsGui implements InventoryHolder {
         double lvlBonus = ProgressionManager.bonusHealth(lvl);
         double vitBonus = ProgressionManager.vitalityHealthBonus(
                 lvl, prog.allocated(PlayerProgression.Stat.VITALITY));
+        double accBonus = com.aincrad.paper.accessories.AccessoryManager
+                .healthBonus(player.getUniqueId());
         if (maxHp != null) {
             // Anything the modifier math above does not explain is other plugins/vanilla
             // equipment bonuses — labelled honestly instead of silently dropped.
-            double other = maxHp - 20.0 - lvlBonus - vitBonus;
+            double other = maxHp - 20.0 - lvlBonus - vitBonus - accBonus;
             lore.add(line("§7Vanilla base: §f20.0"));
             if (Math.abs(other) > 0.001) {
                 lore.add(line("§7External (other plugins/equipment): §f"
@@ -112,6 +114,7 @@ public final class StatsGui implements InventoryHolder {
             lore.add(line("§7Attributes (VIT "
                     + prog.allocated(PlayerProgression.Stat.VITALITY) + "): §f+"
                     + f(vitBonus, 1)));
+            lore.add(line("§7Accessories: §f+" + f(accBonus, 1)));
             lore.add(line("§aTotal: §f" + f(maxHp, 1)));
             lore.add(line("§7Current: §f" + f(player.getHealth(), 1) + " §7HP"));
         } else {
@@ -124,11 +127,14 @@ public final class StatsGui implements InventoryHolder {
     private ItemStack defenseItem(int lvl) {
         double levelDef = ProgressionManager.levelDefense(lvl);
         double equip = ItemMechanicListener.equipmentDefense(player);
+        double acc = com.aincrad.paper.accessories.AccessoryManager
+                .defenseBonus(player.getUniqueId());
         double factor = ItemMechanicListener.activeDefenseBuffFactor(player);
         List<Component> lore = new ArrayList<>();
         lore.add(line("§7Level " + lvl + ": §f+" + f(levelDef, 1)));
         lore.add(line("§7Equipment: §f+" + f(equip, 1)));
-        lore.add(line("§9Total: §f" + f(levelDef + equip, 1)));
+        lore.add(line("§7Accessories: §f+" + f(acc, 1)));
+        lore.add(line("§9Total: §f" + f(levelDef + equip + acc, 1)));
         if (factor < 1.0) {
             lore.add(line("§bGuardian stance active: §f-"
                     + f((1.0 - factor) * 100.0, 0) + "% §7damage taken §8("
@@ -136,7 +142,7 @@ public final class StatsGui implements InventoryHolder {
         }
         lore.add(line("§8Damage taken is scaled by total defense vs your level baseline"));
         return icon(new ItemStack(Material.IRON_CHESTPLATE),
-                Component.text("§9Defense: §f" + f(levelDef + equip, 1)), lore);
+                Component.text("§9Defense: §f" + f(levelDef + equip + acc, 1)), lore);
     }
 
     private ItemStack attackItem(PlayerProgression prog, int lvl) {
@@ -146,8 +152,10 @@ public final class StatsGui implements InventoryHolder {
         double base = hasWeapon ? weapon.damage() : 1.0;
         int str = prog.allocated(PlayerProgression.Stat.STRENGTH);
         double pct = ItemMechanicListener.attackPowerPercent(lvl, str);
+        double accPct = com.aincrad.paper.accessories.AccessoryManager
+                .attackPercent(player.getUniqueId());
         double stance = ItemMechanicListener.activeAttackBuff(player);
-        double mult = (100.0 + pct) / 100.0 * stance;
+        double mult = (100.0 + pct + accPct) / 100.0 * stance;
         List<Component> lore = new ArrayList<>();
         if (hasWeapon) {
             lore.add(line("§7Equipment (" + weapon.name() + "): §f+" + f(weapon.damage(), 1)
@@ -157,6 +165,7 @@ public final class StatsGui implements InventoryHolder {
         }
         lore.add(line("§7Level: §f+" + f(ProgressionManager.strengthOf(lvl), 0) + "% damage"));
         lore.add(line("§7Attributes (STR " + str + "): §f+" + f(2.0 * str, 0) + "% damage"));
+        lore.add(line("§7Accessories: §f+" + f(accPct, 1) + "% damage"));
         if (stance > 1.0) {
             lore.add(line("§bFighter stance active: §f+" + f((stance - 1.0) * 100.0, 0)
                     + "% §8(" + stanceSecondsLeft() + "s left)"));
@@ -185,6 +194,8 @@ public final class StatsGui implements InventoryHolder {
                 / base * 100.0, 1) + "%"));
         lore.add(line("§7Attributes (AGI " + agi + "): §f+" + f(PassiveSkills.agilitySpeedBonus(agi)
                 / base * 100.0, 1) + "%"));
+        lore.add(line("§7Accessories: §f+" + f(com.aincrad.paper.accessories.AccessoryManager
+                .speedBonus(player.getUniqueId()) / base * 100.0, 1) + "%"));
         lore.add(line("§dTotal: §f" + f(total / base * 100.0, 1) + "% §8(" + f(total, 4) + ")"));
         return icon(new ItemStack(Material.SUGAR),
                 Component.text("§dMove Speed: §f" + f(total / base * 100.0, 0) + "%"), lore);
@@ -194,12 +205,15 @@ public final class StatsGui implements InventoryHolder {
         int spi = prog.allocated(PlayerProgression.Stat.SPIRIT);
         double fromLevel = PaperSkillService.manaFromLevel(lvl);
         double mult = PaperSkillService.spiritManaMultiplier(spi);
+        double acc = com.aincrad.paper.accessories.AccessoryManager
+                .manaBonus(player.getUniqueId());
         double max = PaperSkillService.maxMana(player);
         List<Component> lore = new ArrayList<>();
         lore.add(line("§7Base: §f100"));
         lore.add(line("§7Level " + lvl + ": §f+" + f(fromLevel - 100.0, 1)));
         lore.add(line("§7Attributes (SPIRIT " + spi + "): §f+" + f(4.0 * spi, 0)
                 + "% §8(×" + f(mult, 2) + ")"));
+        lore.add(line("§7Accessories: §f+" + f(acc, 0)));
         lore.add(line("§bTotal: §f" + f(max, 0)));
         lore.add(line("§7Current: §f" + f(PaperSkillService.mana(player), 0) + " MP"));
         return icon(new ItemStack(Material.LAPIS_LAZULI),
@@ -308,8 +322,9 @@ public final class StatsGui implements InventoryHolder {
                 + (maxHp == null ? "n/a" : f(maxHp, 1)));
         double levelDef = ProgressionManager.levelDefense(lvl);
         double equip = ItemMechanicListener.equipmentDefense(p);
-        out.add("§9Defense: §f" + f(levelDef + equip, 1) + " §7(level " + f(levelDef, 1)
-                + " + equipment " + f(equip, 1) + ")");
+        double accDef = com.aincrad.paper.accessories.AccessoryManager.defenseBonus(p.getUniqueId());
+        out.add("§9Defense: §f" + f(levelDef + equip + accDef, 1) + " §7(level " + f(levelDef, 1)
+                + " + equipment " + f(equip, 1) + " + accessories " + f(accDef, 1) + ")");
         int str = prog.allocated(PlayerProgression.Stat.STRENGTH);
         out.add("§aStrength: §f" + ProgressionManager.strengthOf(lvl)
                 + " §7(+2 each from " + str + " allocated STR)");

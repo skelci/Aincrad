@@ -812,10 +812,13 @@ public class MobSpawnService implements Listener {
             killer.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
                     .legacyAmpersand().deserialize("&6BOSS +" + (int) xp + " XP &7| &e+" + col + " Col"));
             String[] bossDrops = {"demon_crasher", "beast_stinger", "moonlit_blade", "dark_repulser"};
-            int drops = 1 + lvl;
-            for (int i = 0; i < drops; i++) {
-                String drop = bossDrops[random.nextInt(bossDrops.length)];
-                var stack = ItemDefs.create(drop, 1);
+            // 1 + lvl meant a tier-4 boss coughed up 5 weapons; two DISTINCT weapons per kill now.
+            int first = random.nextInt(bossDrops.length);
+            int second = random.nextInt(bossDrops.length - 1);
+            if (second >= first) second++;
+            String[] chosen = {bossDrops[first], bossDrops[second]};
+            for (int i = 0; i < chosen.length; i++) {
+                var stack = ItemDefs.create(chosen[i], 1);
                 if (stack != null) giveDrop(killer, stack);
             }
             var apple = ItemDefs.create("golden_apple", 1);
