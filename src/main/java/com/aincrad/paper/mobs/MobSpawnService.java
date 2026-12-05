@@ -823,6 +823,8 @@ public class MobSpawnService implements Listener {
             }
             var apple = ItemDefs.create("golden_apple", 1);
             if (apple != null) giveDrop(killer, apple);
+            // Accessories are mob-only now, and a boss is the guaranteed way into the top tiers.
+            com.aincrad.paper.accessories.AccessoryDrops.onKill(random, mob, killer, lvl);
             return;
         }
 
@@ -839,6 +841,9 @@ public class MobSpawnService implements Listener {
             var fs = ItemDefs.create(food, 1);
             if (fs != null) giveDrop(killer, fs);
         }
+
+        // Accessory roll: 1.5% + 0.25% per mob level (capped 6%), tiers shift up with level.
+        com.aincrad.paper.accessories.AccessoryDrops.onKill(random, mob, killer, lvl);
 
         com.aincrad.paper.party.Party party =
                 com.aincrad.paper.party.PartyManager.getInstance().getPartyForPlayer(killer.getUniqueId());

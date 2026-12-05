@@ -62,6 +62,9 @@ public final class ShopGui implements InventoryHolder {
     public static List<ItemDefs.Def> catalog(Category category) {
         List<ItemDefs.Def> out = new ArrayList<>();
         for (ItemDefs.Def def : CATALOG) {
+            // Accessories are mob drops now, so they are never listed for sale; the tab explains
+            // where to get them (see renderAccessoriesNote).
+            if (def.slot() == ItemDefs.Slot.ACCESSORY) continue;
             if (categoryOf(def) == category) out.add(def);
         }
         return out;
@@ -110,6 +113,7 @@ public final class ShopGui implements InventoryHolder {
 
     private void render() {
         inventory.clear();
+        if (category == Category.ACCESSORIES) renderAccessoriesNote();
         int from = page * PAGE;
         for (int i = 0; i < PAGE && from + i < catalog.size(); i++) {
             ItemDefs.Def def = catalog.get(from + i);
@@ -205,7 +209,25 @@ public final class ShopGui implements InventoryHolder {
         return base;
     }
 
+    /** Accessories left the shop entirely (Berzi: mob drops only), so the tab says where to farm. */
+    private void renderAccessoriesNote() {
+        inventory.setItem(13, icon(new ItemStack(Material.BOOK),
+                Component.text("§dAccessories are mob drops"),
+                List.of(Component.text("§7Nothing in this tab is for sale."),
+                        Component.text("§7Every trinket comes out of what you kill:"),
+                        Component.text("§7- mobs: §f1.5% §7(+0.25% per mob level, cap 6%)"),
+                        Component.text("§7- higher level mobs skew toward rarer tiers"),
+                        Component.text("§7- dungeon bosses: §falways one§7, never below EPIC"),
+                        Component.text("§7Wear up to six via §e/accessories§7, no duplicates."))));
+    }
+
     private void buy(ItemDefs.Def def, int amount) {
+        if (def.slot() == ItemDefs.Slot.ACCESSORY) {
+            player.sendMessage("§c" + def.name() + " is not for sale — accessories drop from"
+                    + " the mobs you slay.");
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
+            return;
+        }
         int level = com.aincrad.paper.progression.ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
         if (level < def.levelReq()) {

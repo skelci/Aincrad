@@ -50,6 +50,8 @@ public class ShopCommandHandler implements CommandExecutor {
             for (String id : ids) {
                 ItemDefs.Def def = ItemDefs.get(id);
                 if (def == null) continue;
+                // Mob drops only — never offered for sale.
+                if (def.slot() == ItemDefs.Slot.ACCESSORY) continue;
                 if (filter != null && !id.contains(filter)
                         && !def.name().toLowerCase(Locale.ROOT).contains(filter)) {
                     continue;
@@ -83,6 +85,12 @@ public class ShopCommandHandler implements CommandExecutor {
         ItemDefs.Def def = ItemDefs.get(args[1].toLowerCase(Locale.ROOT));
         if (def == null) {
             player.sendMessage("§cUnknown item: " + args[1]);
+            return;
+        }
+        if (def.slot() == ItemDefs.Slot.ACCESSORY) {
+            player.sendMessage("§c" + def.name() + " is not for sale — accessories drop from"
+                    + " the mobs you slay (bosses always give one).");
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
             return;
         }
         int amount = 1;
