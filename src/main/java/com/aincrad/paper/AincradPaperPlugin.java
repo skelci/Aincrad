@@ -260,6 +260,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         com.aincrad.paper.progression.StatsGui.registerListener(this);
         com.aincrad.paper.accessories.AccessoryGui.registerListener(this);
         com.aincrad.paper.accessories.AccessoryPersistence.wire(this);
+        com.aincrad.paper.party.PartyPersistence.wire(this);
         new com.aincrad.paper.mobs.MobFrenzy(this);
         com.aincrad.paper.hud.StatsSync.start(this);
         com.aincrad.paper.hud.SkillStateSync.start(this);

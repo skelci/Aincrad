@@ -69,6 +69,9 @@ public class PlayerListener implements Listener {
 
         Party party = PartyManager.getInstance().getPartyForPlayer(player.getUniqueId());
         if (party != null) {
+            // The stored level is whenever they last joined; refresh it now that they are online.
+            party.getMember(player.getUniqueId()).ifPresent(m -> m.setLevel(
+                    ProgressionManager.getInstance().getProgression(player.getUniqueId()).getLevel()));
             player.sendMessage("§6[Party] §fYou are in a party (" + party.getMemberCount() + "/" + Party.MAX_MEMBERS + ")");
         }
 

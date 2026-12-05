@@ -43,6 +43,14 @@ public final class PartyManager {
         return party;
     }
 
+    /** Persistence path: adopts an already-rehydrated party and rebuilds the player index. */
+    void restoreParty(Party party) {
+        parties.put(party.getPartyId(), party);
+        for (PartyMember member : party.getMembers()) {
+            playerToParty.put(member.getPlayerId(), party.getPartyId());
+        }
+    }
+
     public boolean disbandParty(UUID partyId, UUID actorUuid) {
         Party party = parties.get(partyId);
         if (party == null) return false;

@@ -121,7 +121,18 @@ Leader sets the rule at party creation; changeable when no roll is active.
 
 **Fabric client:** party frames, XP share notifications, LFG browser GUI, roll UI.
 
-**Implementation status:** Core backend classes complete (§0). `PartyManager` provides in-memory storage via concurrent maps. `PartyFinder` provides search and join-request management. Persistence (if needed for party recovery across restarts) not yet implemented. Fabric client UI not yet implemented. Plugin-messaging channel not yet registered. Command handlers not yet registered.
+**Implementation status:** `com.aincrad.paper.party.PartyManager` is the live service; the older
+`com.aincrad.social.party.PartyManager` (with `PartyFinder`) and `com.aincrad.integration.*` are unreferenced
+design-era leftovers — nothing routes to them, and the client `PartyFrames` / `PartyMenu` widgets are not
+registered in `AincradClient`, so there is no party UI in game yet.
+
+Commands are reachable as `/aincrad party <create|invite|accept|decline|kick|disband|leave|join|info|loot>`.
+
+Parties survive restarts via `PartyPersistence` (`data/Aincrad/parties.yml`): membership, roles, levels, loot
+rule, join mode and XP shares, autosaved every 5 minutes plus on quit and disable. A party nobody touched for
+7 days is dropped at load, a corrupt entry loses that entry only, and a party whose leader field is unreadable
+promotes its first member instead of vanishing. Pending invites (60 s TTL) and raid groups are deliberately not
+persisted — reviving either would silently act on players who already left.
 
 ## 9. Open Questions
 

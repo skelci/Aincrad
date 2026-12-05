@@ -17,13 +17,18 @@ public final class PartyMember {
     private final Instant joinTime;
 
     public PartyMember(UUID playerId, String name, int level) {
+        this(playerId, name, level, Role.DPS, Instant.now());
+    }
+
+    /** Persistence path: keeps the stored role and join time instead of minting fresh ones. */
+    PartyMember(UUID playerId, String name, int level, Role role, Instant joinTime) {
         this.playerId = Objects.requireNonNull(playerId, "playerId");
         this.name = Objects.requireNonNull(name, "name");
         if (name.isBlank()) throw new IllegalArgumentException("Name cannot be blank");
         if (level < 1) throw new IllegalArgumentException("Level must be >= 1");
         this.level = level;
-        this.role = Role.DPS;
-        this.joinTime = Instant.now();
+        this.role = Objects.requireNonNull(role, "role");
+        this.joinTime = Objects.requireNonNull(joinTime, "joinTime");
     }
 
     public UUID getPlayerId() { return playerId; }
