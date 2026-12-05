@@ -19,12 +19,14 @@ public class AincradClient implements ClientModInitializer {
         BossFx.register();
         HudStats.register();
         SkillSync.register();
+        com.aincrad.client.DefenseSync.register();
         EntityRendererRegistry.register(EntityTypes.RAVAGER, com.aincrad.client.IlfangRenderer::new);
         HudOverlay.register();
         HudManager hudManager = HudManager.getInstance();
         hudManager.register(new PlayerStatusPanel());
         hudManager.register(new SkillCooldownBar());
         hudManager.register(new SkillCooldownList());
+        hudManager.register(new DefenseReadout());
         hudManager.register(new BossHealthBar());
         hudManager.register(new Minimap());
         AincradMod.LOGGER.info("Aincrad HUD initialized");

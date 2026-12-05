@@ -263,6 +263,7 @@ public class AincradPaperPlugin extends JavaPlugin implements org.bukkit.event.L
         new com.aincrad.paper.mobs.MobFrenzy(this);
         com.aincrad.paper.hud.StatsSync.start(this);
         com.aincrad.paper.hud.SkillStateSync.start(this);
+        com.aincrad.paper.hud.DefenseValueSync.start(this);
         com.aincrad.paper.world.TreetopCleaner.start(this);
         com.aincrad.paper.quest.QuestGui.register(this);
         getServer().getPluginManager().registerEvents(
