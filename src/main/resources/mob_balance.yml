@@ -1,6 +1,12 @@
 # Aincrad Mob Balance Configuration
 # Per-theme multipliers for HP, damage, and speed.
 # Theme indices are 0-based (0 = Forest, 9 = Final Tower).
+#
+# WARNING - nothing reads this file yet. MobBalanceConfig loads it and
+# MobBalanceApplier would apply it, but neither is called from anywhere, so editing
+# this changes nothing in game. Live mob HP/damage come from the mob specs in
+# paper/mobs/MobSpawnService plus level scaling; the theme lists that ARE used are
+# hard-coded in mob/spawn/MobSpawnIntegration.registerThemes() on the client.
 
 themes:
   Forest:

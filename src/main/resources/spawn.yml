@@ -3,6 +3,12 @@
 #
 # Each theme has 5 mobs. Weights are relative spawn chances (higher = more common).
 # cap is the maximum number of that mob type alive at once on a floor.
+#
+# WARNING - nothing reads this file yet. MobSpawnConfig/MobSpawnManager/MobSpawnTick
+# exist but nothing schedules them, so editing this changes nothing in game. Live
+# spawns come from paper/mobs/MobSpawnService and paper/world/FloorDungeons
+# (exterior guards, then rooms on entry, then the boss). Wiring this file to that
+# path is open work for floors 2-100.
 
 themes:
   forest:
