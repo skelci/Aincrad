@@ -785,6 +785,7 @@ public final class FloorDungeons implements Listener {
         }
 
         if (mobs != null) mobs.purgeDungeonMobsNear(w, cx, cz, 260);
+        pendingLights.clear();
         Palette pal = PALETTES[idx];
 
         List<Layout> layouts = new ArrayList<>();
@@ -861,6 +862,7 @@ public final class FloorDungeons implements Listener {
         for (int lvl = 0; lvl < LEVELS; lvl++) {
             verify(w, layouts.get(lvl), gx, gz, FLOOR_Y[lvl], idx);
         }
+        flushLights(w, idx);
         w.getPersistentDataContainer().set(
                 new org.bukkit.NamespacedKey(plugin, "dungeon_built5_" + idx),
                 org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
@@ -1385,5 +1387,36 @@ public final class FloorDungeons implements Listener {
 
     private void set(World w, int x, int y, int z, Material m) {
         w.getBlockAt(x, y, z).setType(m, false);
+        if (LIGHT_SOURCES.contains(m)) pendingLights.add(new int[]{x, y, z});
+    }
+
+    /**
+     * setType(m, false) skips neighbour updates, so a light source placed during generation never
+     * tells the light engine it exists and the blocks around it stay pitch black — Berzi's
+     * "corridors between dungeon rooms ... some pitch black blocks". Rather than pay a neighbour
+     * update for every structural block (and knock chains and lanterns off ceilings that are placed
+     * after their support), every emitter is remembered and re-placed with physics on once the
+     * geometry is finished. If the physics check rejects one it is put back unflagged, so a site
+     * can never end up with fewer lights than before.
+     */
+    private static final java.util.Set<Material> LIGHT_SOURCES = java.util.EnumSet.of(
+            Material.LANTERN, Material.SOUL_LANTERN, Material.SEA_LANTERN,
+            Material.SHROOMLIGHT, Material.GLOWSTONE, Material.TORCH, Material.SOUL_TORCH,
+            Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.MAGMA_BLOCK);
+
+    private final List<int[]> pendingLights = new ArrayList<>();
+
+    private void flushLights(World w, int idx) {
+        int relit = 0;
+        for (int[] c : pendingLights) {
+            org.bukkit.block.Block b = w.getBlockAt(c[0], c[1], c[2]);
+            Material m = b.getType();
+            if (!LIGHT_SOURCES.contains(m)) continue;
+            b.setType(m, true);
+            if (b.getType() != m) b.setType(m, false);
+            relit++;
+        }
+        pendingLights.clear();
+        plugin.getLogger().info("Relit " + relit + " light sources at " + NAMES[idx]);
     }
 }
