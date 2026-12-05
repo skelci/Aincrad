@@ -20,21 +20,18 @@ public final class PassiveSkills {
     private PassiveSkills() {
     }
 
-    public static double hpRegenPerTwoSeconds(int level) {
-        return 0.5 + level * 0.02;
-    }
-
     /**
-     * The HP regen the tick task actually applies per 2 s: the level value with a floor of
-     * 1% of max health. Read-only helper for per-source display.
+     * HP regen as a percentage of max health per second, same shape as mana regen: the rate grows
+     * with the pool instead of being a flat number. 0.5% + 0.01%/level reproduces the old feel at
+     * low levels (the previous floor was 1% of max health per 2 s).
      */
-    public static double hpRegenPerTwoSecondsEffective(int level, double maxHealth) {
-        return Math.max(hpRegenPerTwoSeconds(level), maxHealth * 0.01);
+    public static double hpRegenPercentPerSecond(int level) {
+        return 0.005 + 0.0001 * level;
     }
 
-    /** Effective HP regen per second (what the stats GUI shows as %/s). */
+    /** Absolute HP per second for the current pool. */
     public static double hpRegenPerSecond(int level, double maxHealth) {
-        return hpRegenPerTwoSecondsEffective(level, maxHealth) / 2.0;
+        return maxHealth * hpRegenPercentPerSecond(level);
     }
 
     public static double mpRegenPerSecond(int level) {
@@ -69,12 +66,12 @@ public final class PassiveSkills {
                         .getProgression(p.getUniqueId()).getLevel();
                 syncSpeed(p);
                 StaminaService.tick(p);
-                double regen = hpRegenPerTwoSecondsEffective(level, max);
-                double next = p.getHealth() + regen;
-                if (next > max) next = max;
-                p.setHealth(next);
+                if (p.getHealth() < max) {
+                    double next = p.getHealth() + hpRegenPerSecond(level, max);
+                    p.setHealth(Math.min(max, next));
+                }
             }
-        }, 40L, 40L);
+        }, 20L, 20L);
     }
 
     public static void syncSpeed(Player player) {

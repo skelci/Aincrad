@@ -17,18 +17,22 @@ public final class StaminaService {
         return 20.0 + ProgressionManager.statBonus(2.0, level);
     }
 
-    public static double regenPerTwoSeconds(int level) {
-        return Math.max(2.0, maxStamina(level) * 0.10);
+    /**
+     * Stamina regen as a percentage of the pool per second, matching how mana regrows. Base 5%/s
+     * is the rate the old 10%-per-2s tick delivered, just applied every second instead of in
+     * chunks.
+     */
+    public static double regenPercentPerSecond(int level) {
+        return 0.05 + 0.0005 * level;
     }
 
-    /** Effective stamina regen per second (what the stats GUI shows as %/s). */
     public static double regenPerSecond(int level) {
-        return regenPerTwoSeconds(level) / 2.0;
+        return Math.max(1.0, maxStamina(level) * regenPercentPerSecond(level));
     }
 
-    /** Sprinting burns 6% of the pool every two seconds, so ~33 s from full. */
-    public static double sprintDrainPerTwoSeconds(int level) {
-        return Math.max(1.5, maxStamina(level) * 0.06);
+    /** Sprinting burns 3% of the pool per second, so ~33 s from full. */
+    public static double sprintDrainPerSecond(int level) {
+        return Math.max(1.0, maxStamina(level) * 0.03);
     }
 
     public static double current(Player player) {
@@ -58,19 +62,18 @@ public final class StaminaService {
         current(player);
     }
 
-    /** Sprinting burns stamina; it only regenerates when hunger is full. */
+    /** Sprinting burns stamina; it regenerates every second when hunger is full. */
     public static void tick(Player player) {
         if (player.isDead()) return;
         int level = ProgressionManager.getInstance()
                 .getProgression(player.getUniqueId()).getLevel();
-        double max = maxStamina(level);
         double value = current(player);
         if (player.isSprinting()) {
-            setCurrent(player, value - sprintDrainPerTwoSeconds(level));
+            setCurrent(player, value - sprintDrainPerSecond(level));
             return;
         }
         if (player.getFoodLevel() < 12) return;
-        if (value >= max) return;
-        setCurrent(player, value + regenPerTwoSeconds(level));
+        if (value >= maxStamina(level)) return;
+        setCurrent(player, value + regenPerSecond(level));
     }
 }

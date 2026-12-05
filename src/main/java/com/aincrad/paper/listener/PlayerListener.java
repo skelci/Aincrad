@@ -247,6 +247,20 @@ public class PlayerListener implements Listener {
                 .syncActionBar(event.getPlayer());
     }
 
+    /**
+     * Passive healing is the per-second percentage tick, so vanilla's saturation heal is cancelled
+     * — otherwise a fed player heals twice and the %/s shown in /stats is a lie. Regeneration
+     * potions (REGEN), eating and spell heals are untouched.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onSaturationHeal(org.bukkit.event.entity.EntityRegainHealthEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.Player)) return;
+        if (event.getRegainReason()
+                == org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.SATIATED) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         var player = event.getPlayer();
