@@ -99,7 +99,6 @@ public final class StatsGui implements InventoryHolder {
         double lvlBonus = ProgressionManager.bonusHealth(lvl);
         int vitPts = prog.allocated(PlayerProgression.Stat.VITALITY);
         double vitPct = ProgressionManager.vitalityHealthPercent(vitPts);
-        double vitBonus = ProgressionManager.healthFromVitality(player, vitPts);
         double accBonus = com.aincrad.paper.accessories.AccessoryManager
                 .healthBonus(player.getUniqueId());
         if (maxHp != null) {
@@ -107,16 +106,21 @@ public final class StatsGui implements InventoryHolder {
             // equipment bonuses — labelled honestly instead of silently dropped.
             double beforeMultiplier = vitPct > 0 ? maxHp / (1.0 + vitPct) : maxHp;
             double other = beforeMultiplier - 20.0 - lvlBonus - accBonus;
-            lore.add(line("§7Vanilla base: §f20.0"));
+            // Berzi: everything that sums first, then the multipliers, then the arithmetic.
+            lore.add(line("§7Base: §f20.0"));
             if (Math.abs(other) > 0.001) {
                 lore.add(line("§7External (other plugins/equipment): §f"
                         + (other >= 0 ? "+" : "") + f(other, 1)));
             }
             lore.add(line("§7Level " + lvl + ": §f+" + f(lvlBonus, 1)));
             lore.add(line("§7Accessories: §f+" + f(accBonus, 1)));
+            lore.add(line("§9Sum: §f" + f(beforeMultiplier, 1)));
             lore.add(line("§7Attributes (VIT " + vitPts + "): §f+" + f(100.0 * vitPct, 0)
-                    + "% §8(applied to the whole pool) §f→ +" + f(vitBonus, 1)));
-            lore.add(line("§aTotal: §f" + f(maxHp, 1)));
+                    + "% §8(multiplies the sum)"));
+            lore.add(line("§a(" + f(20.0, 1)
+                    + (Math.abs(other) > 0.001 ? " + " + f(other, 1) : "")
+                    + " + " + f(lvlBonus, 1) + " + " + f(accBonus, 1)
+                    + ") §d×" + f(1.0 + vitPct, 2) + " §a= §f" + f(maxHp, 1) + " HP"));
             lore.add(line("§7Current: §f" + f(player.getHealth(), 1) + " §7HP"));
         } else {
             lore.add(line("§7Health attribute unavailable on this build."));
@@ -135,8 +139,12 @@ public final class StatsGui implements InventoryHolder {
         lore.add(line("§7Level " + lvl + ": §f+" + f(levelDef, 1)));
         lore.add(line("§7Equipment: §f+" + f(equip, 1)));
         lore.add(line("§7Accessories: §f+" + f(acc, 1)));
-        lore.add(line("§9Total: §f" + f(levelDef + equip + acc, 1)));
+        lore.add(line("§9Sum: §f" + f(levelDef + equip + acc, 1)));
+        lore.add(line("§a" + f(levelDef, 1) + " + " + f(equip, 1) + " + " + f(acc, 1)
+                + " = §f" + f(levelDef + equip + acc, 1)));
         if (factor < 1.0) {
+            // Not a defense multiplier: the stance scales incoming damage, so it is stated as
+            // what it does instead of being folded into the defense number.
             lore.add(line("§bGuardian stance active: §f-"
                     + f((1.0 - factor) * 100.0, 0) + "% §7damage taken §8("
                     + stanceSecondsLeft() + "s left)"));
@@ -172,7 +180,8 @@ public final class StatsGui implements InventoryHolder {
                     + "% §8(" + stanceSecondsLeft() + "s left)"));
         }
         lore.add(line("§6Total multiplier: §f×" + f(mult, 2)));
-        lore.add(line("§eEffective: §f" + f(base * mult, 1) + " §7damage per hit"));
+        lore.add(line("§a" + f(base, 1) + " §d×" + f(mult, 2) + " §a= §f" + f(base * mult, 1)
+                + " §7damage per hit"));
         lore.add(line("§8Skill multipliers apply on top when a skill lands the hit"));
         return icon(new ItemStack(Material.DIAMOND_SWORD),
                 Component.text("§eAttack: §f" + f(base * mult, 1) + " §7dmg"), lore);
@@ -190,14 +199,17 @@ public final class StatsGui implements InventoryHolder {
         double base = inst.getBaseValue();
         double total = inst.getValue();
         int agi = prog.allocated(PlayerProgression.Stat.AGILITY);
+        double passivePct = PassiveSkills.speedBonus(lvl) / base * 100.0;
+        double agiPct = PassiveSkills.agilitySpeedBonus(agi) / base * 100.0;
+        double accPct = com.aincrad.paper.accessories.AccessoryManager
+                .speedBonus(player.getUniqueId()) / base * 100.0;
         lore.add(line("§7Base: §f" + f(base, 4) + " §a(100%)"));
-        lore.add(line("§7Passives (Level " + lvl + "): §f+" + f(PassiveSkills.speedBonus(lvl)
-                / base * 100.0, 1) + "%"));
-        lore.add(line("§7Attributes (AGI " + agi + "): §f+" + f(PassiveSkills.agilitySpeedBonus(agi)
-                / base * 100.0, 1) + "%"));
-        lore.add(line("§7Accessories: §f+" + f(com.aincrad.paper.accessories.AccessoryManager
-                .speedBonus(player.getUniqueId()) / base * 100.0, 1) + "%"));
-        lore.add(line("§dTotal: §f" + f(total / base * 100.0, 1) + "% §8(" + f(total, 4) + ")"));
+        lore.add(line("§7Passives (Level " + lvl + "): §f+" + f(passivePct, 1) + "%"));
+        lore.add(line("§7Attributes (AGI " + agi + "): §f+" + f(agiPct, 1) + "%"));
+        lore.add(line("§7Accessories: §f+" + f(accPct, 1) + "%"));
+        lore.add(line("§a(100 + " + f(passivePct, 1) + " + " + f(agiPct, 1) + " + "
+                + f(accPct, 1) + ")% = §f" + f(total / base * 100.0, 1) + "% §8("
+                + f(total, 4) + ")"));
         return icon(new ItemStack(Material.SUGAR),
                 Component.text("§dMove Speed: §f" + f(total / base * 100.0, 0) + "%"), lore);
     }
@@ -209,14 +221,15 @@ public final class StatsGui implements InventoryHolder {
         double acc = com.aincrad.paper.accessories.AccessoryManager
                 .manaBonus(player.getUniqueId());
         double max = PaperSkillService.maxMana(player);
-        double spiritGain = (fromLevel + acc) * (mult - 1.0);
         List<Component> lore = new ArrayList<>();
         lore.add(line("§7Base: §f100"));
         lore.add(line("§7Level " + lvl + ": §f+" + f(fromLevel - 100.0, 1)));
         lore.add(line("§7Accessories: §f+" + f(acc, 0)));
+        lore.add(line("§7Sum: §f" + f(fromLevel + acc, 0)));
         lore.add(line("§7Attributes (SPIRIT " + spi + "): §f+" + f(100.0 * (mult - 1.0), 0)
-                + "% §8(×" + f(mult, 2) + " on the whole pool) §f→ +" + f(spiritGain, 0)));
-        lore.add(line("§bTotal: §f" + f(max, 0)));
+                + "% §8(multiplies the sum)"));
+        lore.add(line("§a(100 + " + f(fromLevel - 100.0, 1) + " + " + f(acc, 0)
+                + ") §d×" + f(mult, 2) + " §a= §f" + f(max, 0) + " MP"));
         lore.add(line("§7Current: §f" + f(PaperSkillService.mana(player), 0) + " MP"));
         return icon(new ItemStack(Material.LAPIS_LAZULI),
                 Component.text("§bMax MP: §f" + f(max, 0)), lore);
@@ -230,30 +243,29 @@ public final class StatsGui implements InventoryHolder {
         lore.add(line("§7Level " + lvl + ": §f+" + f(fromLevel, 1)));
         lore.add(line("§eTotal: §f" + f(max, 1)));
         lore.add(line("§7Current: §f" + f(StaminaService.current(player), 1) + " ST"));
-        lore.add(line("§8Sprinting drains " + f(StaminaService.sprintDrainPerTwoSeconds(lvl), 1)
-                + " per 2s"));
+        lore.add(line("§8Sprinting drains " + f(StaminaService.sprintDrainPerSecond(lvl), 1)
+                + " per second"));
         return icon(new ItemStack(Material.BREAD),
                 Component.text("§eMax Stamina: §f" + f(max, 1)), lore);
     }
 
     private ItemStack hpRegenItem(int lvl, Double maxHp) {
-        double levelRate = PassiveSkills.hpRegenPerTwoSeconds(lvl) / 2.0;
+        double pct = PassiveSkills.hpRegenPercentPerSecond(lvl);
         List<Component> lore = new ArrayList<>();
-        lore.add(line("§7Passives (Level " + lvl + "): §f+" + f(levelRate, 2) + "/s"));
+        lore.add(line("§7Passives (Level " + lvl + "): §f+" + f(pct * 100.0, 2)
+                + "% §7of max HP per second"));
         if (maxHp != null && maxHp > 0) {
-            double floorRate = maxHp * 0.01 / 2.0;
             double eff = PassiveSkills.hpRegenPerSecond(lvl, maxHp);
-            lore.add(line("§7Floor (1% of max HP per 2s): §f+" + f(floorRate, 2) + "/s"));
-            lore.add(line("§aEffective: §f" + f(eff, 2) + "/s §8= "
+            lore.add(line("§aEffective: §f" + f(eff, 2) + " HP/s §8= "
                     + f(eff / maxHp * 100.0, 2) + "%/s of max HP"));
-            lore.add(line("§8Regen applies every 2s while alive"));
+            lore.add(line("§8Ticks every second while alive"));
             return icon(new ItemStack(Material.GLISTERING_MELON_SLICE),
                     Component.text("§dHP Regen: §f" + f(eff / maxHp * 100.0, 2) + "%/s §8["
                             + f(eff, 2) + "/s]"), lore);
         }
-        lore.add(line("§7Max HP unavailable — %/s cannot be computed."));
+        lore.add(line("§7Max HP unavailable — absolute rate unknown."));
         return icon(new ItemStack(Material.GLISTERING_MELON_SLICE),
-                Component.text("§dHP Regen: §f+" + f(levelRate, 2) + "/s"), lore);
+                Component.text("§dHP Regen: §f" + f(pct * 100.0, 2) + "%/s"), lore);
     }
 
     private ItemStack mpRegenItem(int lvl) {
@@ -270,11 +282,12 @@ public final class StatsGui implements InventoryHolder {
     }
 
     private ItemStack staminaRegenItem(int lvl) {
-        double per2 = StaminaService.regenPerTwoSeconds(lvl);
         double perSec = StaminaService.regenPerSecond(lvl);
         double max = StaminaService.maxStamina(lvl);
+        double pct = StaminaService.regenPercentPerSecond(lvl);
         List<Component> lore = new ArrayList<>();
-        lore.add(line("§7Passives (Level " + lvl + "): §f+" + f(per2, 2) + " §7per 2s"));
+        lore.add(line("§7Passives (Level " + lvl + "): §f+" + f(pct * 100.0, 2)
+                + "% §7of max ST per second"));
         lore.add(line("§eEffective: §f" + f(perSec, 2) + "/s §8= "
                 + f(perSec / max * 100.0, 2) + "%/s of max ST"));
         lore.add(line("§8Only while not sprinting and hunger is full"));

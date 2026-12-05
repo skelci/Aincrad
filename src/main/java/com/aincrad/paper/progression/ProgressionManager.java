@@ -159,14 +159,6 @@ public final class ProgressionManager {
         return vitalityPoints <= 0 ? 0.0 : 0.03 * vitalityPoints;
     }
 
-    /** HP the VITALITY multiplier currently contributes, derived from the live attribute value. */
-    public static double healthFromVitality(org.bukkit.entity.Player player, int vitalityPoints) {
-        double pct = vitalityHealthPercent(vitalityPoints);
-        Double max = currentMaxHealth(player);
-        if (max == null || pct <= 0.0) return 0.0;
-        return max - (max / (1.0 + pct));
-    }
-
     private static org.bukkit.attribute.AttributeInstance healthInstance(
             org.bukkit.entity.Player player) {
         for (String key : new String[]{"generic.max_health", "max_health"}) {
