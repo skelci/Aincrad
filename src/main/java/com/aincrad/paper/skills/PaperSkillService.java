@@ -448,8 +448,7 @@ public class PaperSkillService {
 
         int rank = state(player).rank(def.id());
         MANA.put(player.getUniqueId(), mp - cost);
-        action(player, "§b-" + (int) cost + " MP §8• §f" + def.name()
-                + " §8• §b" + (int) (mp - cost) + "/" + (int) maxMana(player) + " MP");
+        action(player, "§b-" + (int) cost + " MP §7| §f" + def.name() + " §8R" + rank);
         player.swingMainHand();
         cds.put(def.id(), System.currentTimeMillis() + rankCooldownSec(def, rank) * 1000L);
         cast(player, def, rank);
@@ -487,7 +486,6 @@ public class PaperSkillService {
     }
 
     private void cast(Player player, SkillDef def, int rank) {
-        action(player, "§b» §f" + def.name() + " §8R" + rank);
         castSfx(player, def);
         switch (def.effect()) {
             case CONE -> recordUsage(player, def, hitCone(player, rankPower(def, rank), 5.0, 0.4));
