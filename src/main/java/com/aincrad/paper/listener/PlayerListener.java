@@ -25,9 +25,12 @@ public class PlayerListener implements Listener {
 
     private final AincradPaperPlugin plugin;
     private static final double CRYSTAL_MP_COST = 5.0;
+    private static final double FIRE_WARD_MP_PER_SEC = 5.0;
+    private static final String FIRE_WARD_KEY = "aincrad_fire_ward";
 
     public PlayerListener(AincradPaperPlugin plugin) {
         this.plugin = plugin;
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::tickFireWard, 20L, 20L);
     }
 
     @EventHandler
@@ -55,6 +58,7 @@ public class PlayerListener implements Listener {
         com.aincrad.paper.progression.StaminaService.ensure(player);
         com.aincrad.paper.items.ItemCommands.grantStarterKitIfNew(player);
         migrateTeleportCrystals(player);
+        migrateFireCrystal(player);
         stripUnpurchasedCrystals(player);
 
         String note = plugin.getLastChangeNote();
@@ -101,6 +105,25 @@ public class PlayerListener implements Listener {
                 && off.getType() != Material.AMETHYST_SHARD) {
             off.setType(Material.AMETHYST_SHARD);
         }
+    }
+
+    private void migrateFireCrystal(org.bukkit.entity.Player player) {
+        for (ItemStack is : player.getInventory().getContents()) {
+            refreshFireCrystalMeta(is);
+        }
+        refreshFireCrystalMeta(player.getInventory().getItemInOffHand());
+    }
+
+    private void refreshFireCrystalMeta(ItemStack is) {
+        if (is == null || !is.hasItemMeta()) return;
+        var def = ItemDefs.resolve(is);
+        if (def == null || !def.id().equals("fire_crystal")) return;
+        ItemStack fresh = ItemDefs.create("fire_crystal", 1);
+        if (fresh == null || !fresh.hasItemMeta()) return;
+        org.bukkit.inventory.meta.ItemMeta meta = is.getItemMeta();
+        meta.displayName(fresh.getItemMeta().displayName());
+        meta.lore(fresh.getItemMeta().lore());
+        is.setItemMeta(meta);
     }
 
     private void stripUnpurchasedCrystals(org.bukkit.entity.Player player) {
@@ -199,8 +222,44 @@ public class PlayerListener implements Listener {
                 || cause == EntityDamageEvent.DamageCause.LAVA
                 || cause == EntityDamageEvent.DamageCause.HOT_FLOOR
                 || cause == EntityDamageEvent.DamageCause.CAMPFIRE) {
-            if (spendProtection(player, "fire")) event.setCancelled(true);
+            if (fireWardActive(player)) event.setDamage(event.getDamage() * 0.5);
         }
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = org.bukkit.event.EventPriority.NORMAL)
+    public void onFireballDamageBoost(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof org.bukkit.entity.Arrow arrow)) return;
+        if (!arrow.hasMetadata("aincrad_fireball")) return;
+        if (!(arrow.getShooter() instanceof org.bukkit.entity.Player shooter)) return;
+        if (!hasCrystalInHotbar(shooter, "fire_crystal")) return;
+        event.setDamage(event.getDamage() * 1.5);
+    }
+
+    private void tickFireWard() {
+        long now = System.currentTimeMillis();
+        for (org.bukkit.entity.Player player : plugin.getServer().getOnlinePlayers()) {
+            if (!hasCrystalInHotbar(player, "fire_crystal")) continue;
+            boolean warded = fireWardActive(player);
+            if (player.getFireTicks() <= 0) {
+                if (warded) player.removeMetadata(FIRE_WARD_KEY, plugin);
+                continue;
+            }
+            if (com.aincrad.paper.skills.PaperSkillService.spendMana(player, FIRE_WARD_MP_PER_SEC)) {
+                player.setMetadata(FIRE_WARD_KEY,
+                        new org.bukkit.metadata.FixedMetadataValue(plugin, now + 1500));
+            } else if (warded) {
+                player.removeMetadata(FIRE_WARD_KEY, plugin);
+                player.sendMessage("§cFire crystal out of MP — fire ward down!");
+            }
+        }
+    }
+
+    private boolean fireWardActive(org.bukkit.entity.Player player) {
+        long now = System.currentTimeMillis();
+        for (org.bukkit.metadata.MetadataValue m : player.getMetadata(FIRE_WARD_KEY)) {
+            if (m.value() instanceof Long t && t > now) return true;
+        }
+        return false;
     }
 
     @EventHandler(ignoreCancelled = true)

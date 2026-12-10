@@ -126,7 +126,7 @@ public final class ItemDefs {
 
         add("teleport_crystal", "Teleport Crystal", Material.AMETHYST_SHARD, Slot.OTHER, 0, 0, 6, Rarity.RARE);
         add("poison_crystal", "Poison Immunity Crystal", Material.EMERALD, Slot.OTHER, 0, 0, 3, Rarity.RARE);
-        add("fire_crystal", "Fire Immunity Crystal", Material.BLAZE_ROD, Slot.OTHER, 0, 0, 10, Rarity.RARE);
+        add("fire_crystal", "Fire Crystal", Material.BLAZE_ROD, Slot.OTHER, 0, 0, 25, Rarity.RARE);
         add("xp_crystal", "Experience Crystal", Material.EXPERIENCE_BOTTLE, Slot.OTHER, 0, 0, 20, Rarity.MYTHIC);
 
         // Accessories — worn from the accessory bag (/accessories), never the vanilla armor
@@ -381,7 +381,9 @@ public final class ItemDefs {
                     NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
         }
         if (def.id().equals("fire_crystal")) {
-            lore.add(Component.text("Hotbar: blocks fire and lava; costs 5 MP per protection",
+            lore.add(Component.text("Hotbar: fire damage taken halved while warded;",
+                    NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+            lore.add(Component.text("Fireball damage +50%; ward burns 5 MP/s on fire",
                     NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
         }
         if (def.id().equals("xp_crystal")) {
